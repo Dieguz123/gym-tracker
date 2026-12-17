@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GymTracker.Web/GymTracker.Web.csproj" />
+  </Folder>
+</Solution>
