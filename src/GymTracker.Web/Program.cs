@@ -1,10 +1,20 @@
 using GymTracker.Web.Components;
+using GymTracker.Web.Data;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+// Database: in Blazor Server uno scope dura quanto il circuito, quindi usiamo una factory
+// e creiamo un DbContext di breve durata per ogni operazione (il DbContext non è thread-safe).
+var connectionString = builder.Configuration.GetConnectionString("GymTracker")
+    ?? throw new InvalidOperationException("Connection string 'GymTracker' mancante.");
+
+builder.Services.AddDbContextFactory<GymTrackerDbContext>(options =>
+    options.UseSqlite(connectionString));
 
 var app = builder.Build();
 
