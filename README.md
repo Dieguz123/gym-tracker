@@ -36,10 +36,10 @@ dotnet run --project src/GymTracker.Web
 ### Database
 
 Il database SQLite viene creato in locale (`gymtracker.db`) e non è versionato.
-Per gestire le migration serve lo strumento `dotnet-ef`:
+Lo strumento `dotnet-ef` è installato come tool locale (versione fissata in `dotnet-tools.json`):
 
 ```bash
-dotnet tool install --global dotnet-ef
+dotnet tool restore
 dotnet ef migrations add <Nome> --project src/GymTracker.Web
 dotnet ef database update --project src/GymTracker.Web
 ```
