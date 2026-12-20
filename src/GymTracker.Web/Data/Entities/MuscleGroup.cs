@@ -1,5 +1,6 @@
 namespace GymTracker.Web.Data.Entities;
 
+/// <summary>Salvato come testo: rinominare un valore richiede una migration che aggiorni le righe.</summary>
 public enum MuscleGroup
 {
     Petto,
@@ -7,9 +8,6 @@ public enum MuscleGroup
     Spalle,
     Bicipiti,
     Tricipiti,
-    Quadricipiti,
-    Femorali,
-    Glutei,
-    Polpacci,
+    Gambe,
     Addome
 }

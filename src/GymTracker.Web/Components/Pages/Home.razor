@@ -2,6 +2,7 @@
 @inject SessionService Sessions
 @inject TemplateService Templates
 @inject KneeService Knee
+@inject CreatineService Creatine
 @inject NavigationManager Nav
 @inject TimeProvider Clock
 
@@ -47,6 +48,21 @@
                 <span>@DayLetters[i]<span class="sr-only">@(done ? " allenamento fatto" : "")</span></span>
             </div>
         }
+    </div>
+</section>
+
+<section class="card-s creatine-card" aria-label="Creatina di oggi">
+    <div class="head">
+        <a href="creatine">Creatina oggi</a>
+        <span>@CreatineLine()</span>
+    </div>
+    <div class="yn">
+        <button type="button" class="@(creatineToday == true ? "on yes" : "")" aria-pressed="@(creatineToday == true)" @onclick="() => SetCreatine(true)">
+            <Icon Name="check" Size="18" Stroke="2.8" /> Presa
+        </button>
+        <button type="button" class="@(creatineToday == false ? "on no" : "")" aria-pressed="@(creatineToday == false)" @onclick="() => SetCreatine(false)">
+            <Icon Name="x" Size="18" Stroke="2.6" /> Non presa
+        </button>
     </div>
 </section>
 
@@ -136,6 +152,8 @@ else
     private int weekCount;
     private int streakWeeks;
     private bool starting;
+    private bool? creatineToday;
+    private int creatineStreak;
 
     private DateTime Now => Clock.GetLocalNow().DateTime;
 
@@ -146,6 +164,7 @@ else
         active = all.FirstOrDefault(s => s.EndedAt is null);
         recent = all.Where(s => s != active).Take(3).ToList();
         lastKnee = (await Knee.GetAsync(Now.Date.AddDays(-365))).FirstOrDefault();
+        await LoadCreatineAsync();
 
         // Serie previste della sessione in corso: dalla scheda omonima, se c'è.
         activeTarget = active?.TemplateName is { } name
@@ -170,6 +189,27 @@ else
         }
         return count;
     }
+
+    private async Task LoadCreatineAsync()
+    {
+        var today = Creatine.Today;
+        var days = await Creatine.GetAsync(today.AddDays(-400), today);
+        creatineToday = days.TryGetValue(today, out var t) ? t : null;
+        creatineStreak = CreatineService.Streak(days, today);
+    }
+
+    private async Task SetCreatine(bool taken)
+    {
+        await Creatine.SetAsync(Creatine.Today, taken);
+        await LoadCreatineAsync();
+    }
+
+    private string CreatineLine() => creatineStreak switch
+    {
+        0 => creatineToday is null ? "Non ancora segnata" : "Segnata",
+        1 => "1 giorno di fila",
+        var n => $"{n} giorni di fila",
+    };
 
     private string Greeting() => Now.Hour switch
     {

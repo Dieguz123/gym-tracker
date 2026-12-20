@@ -748,3 +748,31 @@ a.cal-day:hover { outline: 2px solid var(--text-2); }
 
 /* ---------- Login ---------- */
 .auth-main { max-width: 420px; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding-bottom: 4rem; }
+
+/* ---------- Sessione: data e orario modificabili ---------- */
+.when-btn { display: inline-flex; align-items: center; gap: .4rem; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.when-btn:hover, .when-btn[aria-expanded="true"] { color: var(--accent); }
+.when-card { margin-top: 1rem; }
+.when-hint { color: var(--muted); font-size: .85rem; margin: 0 0 .85rem; }
+.when-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .75rem; }
+.when-grid input[type="date"], .when-grid input[type="time"] { color-scheme: dark; }
+.when-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+
+/* ---------- Creatina ---------- */
+.yn { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.yn button {
+    min-height: 52px; border-radius: 16px; border: 1px solid var(--border-strong); background: var(--inset);
+    color: var(--text-2); font-weight: 700; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; cursor: pointer;
+}
+.yn button.on.yes { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.yn button.on.no { background: var(--down-soft); border-color: var(--down); color: var(--down); }
+.yn button:disabled { opacity: .7; }
+.creatine-card { margin-top: .9rem; }
+.creatine-card .head { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; margin-bottom: .75rem; }
+.creatine-card .head a { color: var(--text); font-weight: 700; }
+.creatine-card .head span { font-size: .8rem; color: var(--muted); }
+.creatine-day .when { font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.creatine-day .q { font-family: var(--font-display); font-weight: 700; font-size: 1.6rem; text-transform: uppercase; line-height: 1.1; margin-top: .2rem; }
+button.cal-day { border: 0; cursor: pointer; width: 100%; }
+.cal-day.no { background: var(--down-soft); color: var(--down); }
+.cal-day.sel { outline: 2px solid var(--text); outline-offset: 1px; }

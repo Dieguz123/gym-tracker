@@ -2,6 +2,7 @@
 @inject SessionService Sessions
 @inject ExerciseService Exercises
 @inject NavigationManager Nav
+@inject TimeProvider Clock
 
 <PageTitle>Sessione · Gym Tracker</PageTitle>
 
@@ -31,7 +32,10 @@
 <div class="session-head">
     <div class="min-w-0">
         <h1 class="page-title">@(session.WorkoutTemplate?.Name ?? "Sessione libera")</h1>
-        <div class="page-sub">@session.StartedAt.ToString("ddd d MMM · 'dalle' HH:mm")</div>
+        <button type="button" class="page-sub when-btn" aria-expanded="@editingWhen" @onclick="ToggleWhen">
+            @session.StartedAt.ToString("ddd d MMM · 'dalle' HH:mm")
+            <Icon Name="edit" Size="14" Stroke="2.2" />
+        </button>
     </div>
     <div class="timer-big">
         <div class="v">
@@ -47,6 +51,38 @@
         <div class="l">DURATA</div>
     </div>
 </div>
+
+@if (editingWhen)
+{
+    <section class="card-s when-card" aria-label="Data e orario">
+        <p class="when-hint">Hai fatto questo allenamento in un altro momento? Scegli quando: le serie restano.</p>
+        <div class="when-grid">
+            <div>
+                <label class="field-label" for="when-date">Data</label>
+                <input id="when-date" type="date" class="input-x" max="@Today.ToString("yyyy-MM-dd")" @bind="whenDate" />
+            </div>
+            <div>
+                <label class="field-label" for="when-time">Inizio</label>
+                <input id="when-time" type="time" class="input-x" @bind="whenTime" />
+            </div>
+            @if (NeedsDuration)
+            {
+                <div>
+                    <label class="field-label" for="when-min">Durata (min)</label>
+                    <input id="when-min" type="number" inputmode="numeric" min="1" max="720" class="input-x" @bind="whenMinutes" />
+                </div>
+            }
+        </div>
+        @if (whenError is not null)
+        {
+            <div class="validation-message">@whenError</div>
+        }
+        <div class="when-actions">
+            <button type="button" class="btn-x btn-outline sm" @onclick="ToggleWhen">Annulla</button>
+            <button type="button" class="btn-x btn-lime sm" disabled="@busy" @onclick="SaveWhen">Salva</button>
+        </div>
+    </section>
+}
 
 @if (targetTotal > 0)
 {
@@ -349,6 +385,65 @@
     {
         await Sessions.FinishAsync(session!.Id);
         Nav.NavigateTo("");
+    }
+
+    // ---- Data e orario della sessione (per registrare un allenamento passato) ----
+    private bool editingWhen;
+    private DateOnly whenDate;
+    private TimeOnly whenTime;
+    private int? whenMinutes;
+    private string? whenError;
+
+    private DateOnly Today => DateOnly.FromDateTime(Clock.GetLocalNow().DateTime);
+
+    /// <summary>Un allenamento di un altro giorno, o già concluso, ha bisogno di una durata; quello di oggi in corso no.</summary>
+    private bool NeedsDuration => whenDate < Today || !live;
+
+    private void ToggleWhen()
+    {
+        editingWhen = !editingWhen;
+        if (!editingWhen) return;
+        whenError = null;
+        whenDate = DateOnly.FromDateTime(session!.StartedAt);
+        whenTime = TimeOnly.FromDateTime(session.StartedAt);
+        whenMinutes = session.EndedAt is { } end ? Math.Max(1, (int)Math.Round((end - session.StartedAt).TotalMinutes)) : 60;
+    }
+
+    private async Task SaveWhen()
+    {
+        whenError = null;
+        var start = whenDate.ToDateTime(new TimeOnly(whenTime.Hour, whenTime.Minute));
+        if (start > Clock.GetLocalNow().DateTime)
+        {
+            whenError = "L'inizio non può essere nel futuro.";
+            return;
+        }
+        TimeSpan? duration = null;
+        if (NeedsDuration)
+        {
+            if (whenMinutes is not (>= 1 and <= 720))
+            {
+                whenError = "Inserisci una durata tra 1 e 720 minuti.";
+                return;
+            }
+            duration = TimeSpan.FromMinutes(whenMinutes.Value);
+        }
+
+        busy = true;
+        try
+        {
+            if (!await Sessions.RescheduleAsync(session!.Id, start, duration))
+            {
+                whenError = "Orario non valido.";
+                return;
+            }
+            editingWhen = false;
+            await OnParametersSetAsync(); // ricarica tutto: cambia anche "la volta scorsa"
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private async Task Reopen()

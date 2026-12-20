@@ -1,0 +1,137 @@
+@page "/creatine"
+@inject CreatineService CreatineLog
+
+<PageTitle>Creatina · Gym Tracker</PageTitle>
+
+<div class="eyebrow">Integrazione</div>
+<h1 class="page-title">Creatina</h1>
+<p class="page-sub">Segna ogni giorno se l'hai presa. Puoi correggere anche i giorni passati.</p>
+
+@if (days is null)
+{
+    <p class="empty">Caricamento…</p>
+    return;
+}
+
+<div class="grid-3 mt-4">
+    <div class="stat-tile accent"><div class="label">Di fila</div><div class="value">@streak</div><div class="foot">@(streak == 1 ? "giorno" : "giorni")</div></div>
+    <div class="stat-tile"><div class="label">Ultimi 30</div><div class="value">@last30<span class="unit">/30</span></div></div>
+    <div class="stat-tile"><div class="label">Questo mese</div><div class="value">@MonthTaken(ThisMonth)</div></div>
+</div>
+
+<section class="card-s mt-2">
+    <div class="cal-head">
+        <button class="icon-btn filled" aria-label="Mese precedente" @onclick="() => Shift(-1)"><Icon Name="back" Size="18" Stroke="2.2" /></button>
+        <div class="t" aria-live="polite">
+            <div>@month.ToString("MMMM yyyy")</div>
+            <div>@(MonthTaken(month) == 1 ? "1 giorno presa" : $"{MonthTaken(month)} giorni presa")</div>
+        </div>
+        <button class="icon-btn filled" aria-label="Mese successivo" disabled="@(month >= ThisMonth)" @onclick="() => Shift(1)"><Icon Name="chevron" Size="18" Stroke="2.2" /></button>
+    </div>
+    <div class="cal-grid labels" aria-hidden="true">
+        <span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span>
+    </div>
+    <div class="cal-grid days">
+        @for (var i = 0; i < Offset; i++)
+        {
+            <span class="cal-day blank"></span>
+        }
+        @for (var d = 1; d <= DateTime.DaysInMonth(month.Year, month.Month); d++)
+        {
+            var date = new DateOnly(month.Year, month.Month, d);
+            if (date > Today)
+            {
+                <span class="cal-day future">@d</span>
+            }
+            else
+            {
+                <button type="button" class="cal-day @DayClass(date)" aria-pressed="@(date == selected)"
+                        aria-label="@date.ToString("d MMMM"): @AnswerText(date)" @onclick="() => selected = date">@d</button>
+            }
+        }
+    </div>
+    <div class="legend">
+        <i style="background:var(--accent)"></i> presa
+        <i class="ms-2" style="background:var(--down-soft);box-shadow:inset 0 0 0 1px var(--down)"></i> non presa
+    </div>
+</section>
+
+<section class="card-s mt-2 creatine-day" aria-live="polite">
+    <div class="when">@(selected == Today ? "Oggi" : selected == Today.AddDays(-1) ? "Ieri" : selected.ToString("dddd d MMMM"))</div>
+    <div class="q">Hai preso la creatina?</div>
+    <div class="yn mt-3">
+        <button type="button" class="@(Answer(selected) == true ? "on yes" : "")" disabled="@busy" @onclick="() => Set(selected, true)">
+            <Icon Name="check" Size="18" Stroke="2.8" /> Sì
+        </button>
+        <button type="button" class="@(Answer(selected) == false ? "on no" : "")" disabled="@busy" @onclick="() => Set(selected, false)">
+            <Icon Name="x" Size="18" Stroke="2.6" /> No
+        </button>
+    </div>
+    @if (Answer(selected) is not null)
+    {
+        <button type="button" class="btn-x btn-text-down sm w-100 mt-2" disabled="@busy" @onclick="() => Set(selected, null)">Togli la risposta</button>
+    }
+</section>
+
+@code {
+    private Dictionary<DateOnly, bool>? days;
+    private DateOnly month;
+    private DateOnly selected;
+    private int streak;
+    private int last30;
+    private bool busy;
+
+    private DateOnly Today => CreatineLog.Today;
+    private DateOnly ThisMonth => new(Today.Year, Today.Month, 1);
+    private int Offset => ((int)month.DayOfWeek + 6) % 7;
+
+    protected override async Task OnInitializedAsync()
+    {
+        month = ThisMonth;
+        selected = Today;
+        await LoadAsync();
+    }
+
+    // Poche centinaia di righe in un anno: si carica tutto e si calcola in memoria.
+    private async Task LoadAsync()
+    {
+        days = await CreatineLog.GetAsync(DateOnly.MinValue, Today);
+        streak = CreatineService.Streak(days, Today);
+        last30 = days.Count(d => d.Value && d.Key > Today.AddDays(-30));
+    }
+
+    private bool? Answer(DateOnly date) => days!.TryGetValue(date, out var t) ? t : null;
+
+    private string AnswerText(DateOnly date) => Answer(date) switch
+    {
+        true => "presa",
+        false => "non presa",
+        null => "non segnato",
+    };
+
+    private string DayClass(DateOnly date)
+    {
+        var css = Answer(date) switch { true => "l3", false => "no", null => "" };
+        if (date == Today) css += " today";
+        if (date == selected) css += " sel";
+        return css;
+    }
+
+    private int MonthTaken(DateOnly m) => days!.Count(d => d.Value && d.Key.Year == m.Year && d.Key.Month == m.Month);
+
+    private void Shift(int months) => month = month.AddMonths(months);
+
+    private async Task Set(DateOnly date, bool? taken)
+    {
+        busy = true;
+        try
+        {
+            await CreatineLog.SetAsync(date, taken);
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

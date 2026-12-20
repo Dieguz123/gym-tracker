@@ -11,7 +11,7 @@ public class StatsServiceTests : IDisposable
     private readonly StatsService _stats;
 
     private const int Bench = 1;  // Petto (seed)
-    private const int Squat = 14; // Quadricipiti (seed)
+    private const int Squat = 14; // Gambe (seed)
 
     public StatsServiceTests()
     {
@@ -46,7 +46,7 @@ public class StatsServiceTests : IDisposable
 
         Assert.Equal([new DateTime(2026, 12, 7), new DateTime(2026, 12, 14)], report.WeekStarts);
         Assert.Equal([2, 1], report.Rows.Single(r => r.MuscleGroup == MuscleGroup.Petto).SetsPerWeek);
-        Assert.Equal([0, 3], report.Rows.Single(r => r.MuscleGroup == MuscleGroup.Quadricipiti).SetsPerWeek);
+        Assert.Equal([0, 3], report.Rows.Single(r => r.MuscleGroup == MuscleGroup.Gambe).SetsPerWeek);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class StatsServiceTests : IDisposable
 
         Assert.Equal(2, t.ExerciseCount);
         Assert.Equal(7, t.TotalSets);
-        Assert.Equal([MuscleGroup.Petto, MuscleGroup.Quadricipiti], t.MuscleGroups);
+        Assert.Equal([MuscleGroup.Petto, MuscleGroup.Gambe], t.MuscleGroups);
         Assert.Equal(new DateTime(2026, 12, 8), t.LastUsed);
         Assert.Equal(2, t.TimesUsed);
     }

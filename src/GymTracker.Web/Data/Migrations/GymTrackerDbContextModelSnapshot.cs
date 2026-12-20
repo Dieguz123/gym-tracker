@@ -17,6 +17,19 @@ namespace GymTracker.Web.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("GymTracker.Web.Data.Entities.CreatineDay", b =>
+                {
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Taken")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Date");
+
+                    b.ToTable("CreatineDays");
+                });
+
             modelBuilder.Entity("GymTracker.Web.Data.Entities.Exercise", b =>
                 {
                     b.Property<int>("Id")
@@ -143,49 +156,49 @@ namespace GymTracker.Web.Data.Migrations
                         {
                             Id = 14,
                             IsArchived = false,
-                            MuscleGroup = "Quadricipiti",
+                            MuscleGroup = "Gambe",
                             Name = "Squat"
                         },
                         new
                         {
                             Id = 15,
                             IsArchived = false,
-                            MuscleGroup = "Quadricipiti",
+                            MuscleGroup = "Gambe",
                             Name = "Leg press"
                         },
                         new
                         {
                             Id = 16,
                             IsArchived = false,
-                            MuscleGroup = "Quadricipiti",
+                            MuscleGroup = "Gambe",
                             Name = "Leg extension"
                         },
                         new
                         {
                             Id = 17,
                             IsArchived = false,
-                            MuscleGroup = "Femorali",
+                            MuscleGroup = "Gambe",
                             Name = "Stacco rumeno"
                         },
                         new
                         {
                             Id = 18,
                             IsArchived = false,
-                            MuscleGroup = "Femorali",
+                            MuscleGroup = "Gambe",
                             Name = "Leg curl"
                         },
                         new
                         {
                             Id = 19,
                             IsArchived = false,
-                            MuscleGroup = "Glutei",
+                            MuscleGroup = "Gambe",
                             Name = "Hip thrust"
                         },
                         new
                         {
                             Id = 20,
                             IsArchived = false,
-                            MuscleGroup = "Polpacci",
+                            MuscleGroup = "Gambe",
                             Name = "Calf raise in piedi"
                         },
                         new

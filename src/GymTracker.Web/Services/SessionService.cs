@@ -93,6 +93,33 @@ public class SessionService(IDbContextFactory<GymTrackerDbContext> dbFactory, Ti
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.EndedAt, (DateTime?)null));
     }
 
+    /// <summary>
+    /// Sposta la sessione a un altro inizio, per registrare un allenamento fatto in un altro momento.
+    /// Con <paramref name="duration"/> la sessione risulta conclusa (fine = inizio + durata); senza, resta in corso.
+    /// Gli orari delle serie si spostano dello stesso intervallo, così l'ordine resta quello reale.
+    /// </summary>
+    public async Task<bool> RescheduleAsync(int sessionId, DateTime start, TimeSpan? duration)
+    {
+        var now = clock.GetLocalNow().DateTime;
+        if (start > now || duration is { } d && (d <= TimeSpan.Zero || d > TimeSpan.FromHours(12)))
+            return false;
+
+        await using var db = await dbFactory.CreateDbContextAsync();
+        // Le serie si caricano e si spostano in memoria: SQLite non sa sommare un TimeSpan a una data in SQL.
+        // Sono poche decine di righe, e un solo SaveChanges le salva tutte in una transazione.
+        var session = await db.WorkoutSessions.Include(s => s.Sets).FirstOrDefaultAsync(s => s.Id == sessionId);
+        if (session is null) return false;
+
+        var shift = start - session.StartedAt;
+        session.StartedAt = start;
+        session.EndedAt = duration is { } dur ? start + dur : null;
+        foreach (var set in session.Sets)
+            set.LoggedAt += shift;
+
+        await db.SaveChangesAsync();
+        return true;
+    }
+
     public async Task DeleteAsync(int sessionId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();

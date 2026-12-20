@@ -15,6 +15,7 @@ public class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> options) 
     public DbSet<WorkoutSession> WorkoutSessions => Set<WorkoutSession>();
     public DbSet<SetEntry> SetEntries => Set<SetEntry>();
     public DbSet<KneeNote> KneeNotes => Set<KneeNote>();
+    public DbSet<CreatineDay> CreatineDays => Set<CreatineDay>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -78,5 +79,7 @@ public class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> options) 
             e.Property(x => x.Context).HasMaxLength(100);
             e.Property(x => x.Notes).HasMaxLength(1000);
         });
+
+        modelBuilder.Entity<CreatineDay>(e => e.HasKey(x => x.Date));
     }
 }

@@ -73,6 +73,7 @@ builder.Services.AddScoped<TemplateService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<StatsService>();
 builder.Services.AddScoped<KneeService>();
+builder.Services.AddScoped<CreatineService>();
 
 var app = builder.Build();
 
