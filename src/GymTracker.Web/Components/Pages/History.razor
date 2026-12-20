@@ -1,30 +1,126 @@
 @page "/history"
 @inject SessionService Sessions
+@inject TimeProvider Clock
 
 <PageTitle>Storico · Gym Tracker</PageTitle>
 
+<div class="eyebrow">@(sessions is { Count: > 0 } ? $"Dal {sessions[^1].StartedAt:d MMMM yyyy}" : "\u00a0")</div>
 <h1 class="page-title">Storico</h1>
 
 @if (sessions is null)
 {
-    <p class="text-muted">Caricamento…</p>
+    <p class="empty">Caricamento…</p>
+    return;
 }
-else if (sessions.Count == 0)
+@if (sessions.Count == 0)
 {
-    <div class="page-sub">Ancora nessun allenamento registrato.</div>
+    <div class="card-s empty mt-4">Ancora nessun allenamento registrato.</div>
+    return;
 }
-else
-{
-    <div class="row g-2 mb-3 mt-1">
-        <div class="col-4"><div class="stat-tile"><div class="label">Sessioni</div><div class="value">@sessions.Count</div></div></div>
-        <div class="col-4"><div class="stat-tile"><div class="label">Serie</div><div class="value">@sessions.Sum(s => s.SetCount)</div></div></div>
-        <div class="col-4"><div class="stat-tile"><div class="label">Volume</div><div class="value">@((sessions.Sum(s => s.VolumeKg) / 1000).ToString("0.#"))<small>t</small></div></div></div>
+
+<div class="grid-3 mt-4">
+    <div class="stat-tile"><div class="label">Sessioni</div><div class="value">@sessions.Count</div></div>
+    <div class="stat-tile"><div class="label">Serie</div><div class="value">@sessions.Sum(s => s.SetCount)</div></div>
+    <div class="stat-tile"><div class="label">Volume</div><div class="value">@SessionList.FormatTonnes(sessions.Sum(s => s.VolumeKg))<span class="unit">t</span></div></div>
+</div>
+
+<section class="card-s mt-2">
+    <div class="cal-head">
+        <button class="icon-btn filled" aria-label="Mese precedente" @onclick="() => Shift(-1)"><Icon Name="back" Size="18" Stroke="2.2" /></button>
+        <div class="t" aria-live="polite">
+            <div>@month.ToString("MMMM yyyy")</div>
+            <div>@MonthLine()</div>
+        </div>
+        <button class="icon-btn filled" aria-label="Mese successivo" disabled="@(month >= ThisMonth)" @onclick="() => Shift(1)"><Icon Name="chevron" Size="18" Stroke="2.2" /></button>
     </div>
-    <SessionList Items="sessions" />
+    <div class="cal-grid labels" aria-hidden="true">
+        <span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span>
+    </div>
+    <div class="cal-grid days">
+        @for (var i = 0; i < Offset; i++)
+        {
+            <span class="cal-day blank"></span>
+        }
+        @for (var d = 1; d <= DateTime.DaysInMonth(month.Year, month.Month); d++)
+        {
+            var date = new DateTime(month.Year, month.Month, d);
+            var css = DayClass(date);
+            if (byDay.TryGetValue(date, out var daySessions))
+            {
+                <a class="cal-day @css" href="session/@daySessions[0].Id" aria-label="@date.ToString("d MMMM"): @(daySessions[0].TemplateName ?? "Sessione libera")">@d</a>
+            }
+            else
+            {
+                <span class="cal-day @css">@d</span>
+            }
+        }
+    </div>
+    <div class="legend">meno <i style="background:rgba(212,255,58,.25)"></i><i style="background:rgba(212,255,58,.55)"></i><i style="background:var(--accent)"></i> volume</div>
+</section>
+
+@foreach (var week in MonthSessions().GroupBy(s => StatsService.StartOfWeek(s.StartedAt)))
+{
+    <div class="section-head"><h2 class="section-label">@WeekLabel(week.Key)</h2></div>
+    <SessionList Items="week.ToList()" />
+}
+@if (!MonthSessions().Any())
+{
+    <div class="card-s empty mt-4">Nessun allenamento in @month.ToString("MMMM").</div>
 }
 
 @code {
     private List<SessionSummary>? sessions;
+    private Dictionary<DateTime, List<SessionSummary>> byDay = [];
+    private double t1, t2;
+    private DateTime month;
 
-    protected override async Task OnInitializedAsync() => sessions = await Sessions.GetRecentAsync();
+    private DateTime Today => Clock.GetLocalNow().DateTime.Date;
+    private DateTime ThisMonth => new(Today.Year, Today.Month, 1);
+    private int Offset => ((int)month.DayOfWeek + 6) % 7;
+
+    protected override async Task OnInitializedAsync()
+    {
+        sessions = await Sessions.GetRecentAsync();
+        month = ThisMonth;
+        byDay = sessions.GroupBy(s => s.StartedAt.Date).ToDictionary(g => g.Key, g => g.ToList());
+
+        // Soglie di intensità: terzili del volume giornaliero.
+        var volumes = byDay.Values.Select(v => v.Sum(s => s.VolumeKg)).Order().ToList();
+        if (volumes.Count > 0)
+        {
+            t1 = volumes[volumes.Count / 3];
+            t2 = volumes[volumes.Count * 2 / 3];
+        }
+    }
+
+    private void Shift(int months) => month = month.AddMonths(months);
+
+    private IEnumerable<SessionSummary> MonthSessions() =>
+        sessions!.Where(s => s.StartedAt.Year == month.Year && s.StartedAt.Month == month.Month);
+
+    private string MonthLine()
+    {
+        var list = MonthSessions().ToList();
+        var n = list.Count == 1 ? "1 allenamento" : $"{list.Count} allenamenti";
+        return list.Count == 0 ? n : $"{n} · {SessionList.FormatTonnes(list.Sum(s => s.VolumeKg))} t";
+    }
+
+    private string DayClass(DateTime date)
+    {
+        var css = date == Today ? "today" : date > Today ? "future" : "";
+        if (byDay.TryGetValue(date, out var list))
+        {
+            var v = list.Sum(s => s.VolumeKg);
+            css += v >= t2 && t2 > 0 ? " l3" : v >= t1 && t1 > 0 ? " l2" : " l1";
+        }
+        return css;
+    }
+
+    private string WeekLabel(DateTime weekStart)
+    {
+        var current = StatsService.StartOfWeek(Today);
+        if (weekStart == current) return "Questa settimana";
+        if (weekStart == current.AddDays(-7)) return "Settimana scorsa";
+        return $"Settimana del {weekStart:d MMM}";
+    }
 }

@@ -1,54 +1,80 @@
 @page "/templates"
 @inject TemplateService TemplateService
+@inject SessionService Sessions
 @inject NavigationManager Nav
 
 <PageTitle>Schede · Gym Tracker</PageTitle>
 
+<div class="eyebrow">@(templates is null ? "\u00a0" : templates.Count == 1 ? "1 scheda" : $"{templates.Count} schede")</div>
 <h1 class="page-title">Schede</h1>
-<div class="page-sub">I tuoi allenamenti tipo, da avviare con un tocco.</div>
+<p class="page-sub">I tuoi allenamenti tipo, da avviare con un tocco.</p>
 
-<EditForm Model="form" OnValidSubmit="Create" FormName="new-template" class="mb-3">
+<EditForm Model="form" OnValidSubmit="Create" FormName="new-template" class="mt-4">
     <DataAnnotationsValidator />
-    <div class="d-flex gap-2">
-        <InputText class="form-control" placeholder="Nuova scheda (es. Push, Gambe…)" @bind-Value="form.Name" />
-        <button type="submit" class="btn btn-primary text-nowrap"><Icon Name="plus" Size="18" /> Crea</button>
+    <div class="input-row">
+        <label for="new-t" class="sr-only">Nome nuova scheda</label>
+        <InputText id="new-t" class="input-x" placeholder="Nuova scheda (es. Push, Gambe…)" @bind-Value="form.Name" />
+        <button type="submit" class="btn-x btn-lime" style="width:52px;padding:0" aria-label="Crea scheda"><Icon Name="plus" Size="22" Stroke="2.6" /></button>
     </div>
     <ValidationMessage For="() => form.Name" />
 </EditForm>
 
 @if (templates is null)
 {
-    <p class="text-muted">Caricamento…</p>
+    <p class="empty">Caricamento…</p>
 }
 else if (templates.Count == 0)
 {
-    <div class="tile text-muted small">Nessuna scheda. Creane una qui sopra e aggiungi gli esercizi.</div>
+    <div class="card-s empty mt-4">Nessuna scheda. Creane una qui sopra e aggiungi gli esercizi.</div>
 }
 else
 {
-    <div class="list">
+    <div class="stack mt-4">
         @foreach (var t in templates)
         {
-            <a class="list-row" href="templates/@t.Id">
-                <div class="grow">
-                    <div class="title">@t.Name</div>
-                    <div class="meta">@t.ExerciseCount esercizi</div>
+            <article class="card-s tpl-card">
+                <div class="top">
+                    <a class="info" href="templates/@t.Id">
+                        <div class="name">@t.Name</div>
+                        <div class="meta">@t.ExerciseCount esercizi · @t.TotalSets serie</div>
+                    </a>
+                    <button class="play-circle" aria-label="Avvia @t.Name" disabled="@starting" @onclick="() => Start(t.Id)"><Icon Name="play" Size="18" /></button>
                 </div>
-                <Icon Name="chevron" Size="18" Class="chev" />
-            </a>
+                @if (t.MuscleGroups.Count > 0)
+                {
+                    <div class="chips">
+                        @foreach (var g in t.MuscleGroups)
+                        {
+                            <span class="pill">@g</span>
+                        }
+                    </div>
+                }
+                <div class="foot">
+                    <span>Ultima: <b>@(t.LastUsed?.ToString("d MMM") ?? "mai")</b></span>
+                    <span>@(t.TimesUsed == 1 ? "1 volta" : $"{t.TimesUsed} volte")</span>
+                </div>
+            </article>
         }
     </div>
 }
 
 @code {
-    private List<TemplateSummary>? templates;
+    private List<TemplateOverview>? templates;
     private WorkoutTemplate form = new();
+    private bool starting;
 
-    protected override async Task OnInitializedAsync() => templates = await TemplateService.GetAllAsync();
+    protected override async Task OnInitializedAsync() => templates = await TemplateService.GetOverviewAsync();
 
     private async Task Create()
     {
         var id = await TemplateService.CreateAsync(form.Name);
         Nav.NavigateTo($"templates/{id}");
+    }
+
+    private async Task Start(int templateId)
+    {
+        starting = true;
+        var id = await Sessions.StartAsync(templateId);
+        Nav.NavigateTo($"session/{id}");
     }
 }

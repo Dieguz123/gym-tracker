@@ -1,101 +1,186 @@
 @page "/"
 @inject SessionService Sessions
 @inject TemplateService Templates
+@inject KneeService Knee
 @inject NavigationManager Nav
 @inject TimeProvider Clock
 
 <PageTitle>Oggi · Gym Tracker</PageTitle>
 
-<h1 class="page-title">@Greeting()</h1>
-<div class="page-sub">@Clock.GetLocalNow().DateTime.ToString("dddd d MMMM")</div>
+<header class="page-head">
+    <div>
+        <div class="eyebrow">@Now.ToString("dddd d MMMM")</div>
+        <h1 class="page-title">@Greeting()<span class="dot">.</span></h1>
+    </div>
+    @if (streakWeeks > 0)
+    {
+        <span class="streak" title="Settimane di fila con almeno un allenamento">
+            <Icon Name="flame" Size="16" Stroke="2.2" /><span><b>@streakWeeks</b> sett.</span>
+        </span>
+    }
+</header>
 
 @if (templates is null)
 {
-    <p class="text-muted">Caricamento…</p>
+    <p class="empty">Caricamento…</p>
     return;
 }
 
+<section class="card-s week-strip" aria-label="Questa settimana">
+    <div class="head">
+        <span>Questa settimana</span>
+        <span><b>@weekCount</b> / @WeeklyGoal allenamenti</span>
+    </div>
+    <div class="week-days">
+        @for (var i = 0; i < 7; i++)
+        {
+            var day = weekStart.AddDays(i);
+            var done = trainedDays.Contains(day);
+            var today = day == Now.Date;
+            <div class="week-day @(done ? "done" : "") @(today ? "today" : "")">
+                <div class="cell">
+                    @if (done)
+                    {
+                        <Icon Name="check" Size="16" Stroke="3" />
+                    }
+                </div>
+                <span>@DayLetters[i]<span class="sr-only">@(done ? " allenamento fatto" : "")</span></span>
+            </div>
+        }
+    </div>
+</section>
+
 @if (active is not null)
 {
-    <a class="hero-live mb-2" href="session/@active.Id">
-        <div class="grow flex-grow-1">
-            <span class="pill live mb-1">● In corso</span>
-            <div class="fw-bold fs-5">@(active.TemplateName ?? "Sessione libera")</div>
-            <div class="text-muted small">dalle @active.StartedAt.ToString("HH:mm") · @active.SetCount serie</div>
+    <a class="hero-live" href="session/@active.Id">
+        <div class="top">
+            <span class="tag">IN CORSO</span>
+            <span class="timer"><Elapsed Since="active.StartedAt" /></span>
         </div>
-        <span class="btn btn-primary">Continua</span>
+        <div class="name">@(active.TemplateName ?? "Sessione libera")</div>
+        <div class="meta">@active.SetCount serie · @active.VolumeKg.ToString("N0") kg sollevati</div>
+        @if (activeTarget > 0)
+        {
+            <div class="bar"><div style="width:@(Math.Min(100, active.SetCount * 100 / activeTarget))%"></div></div>
+        }
+        <div class="cta">Continua allenamento <Icon Name="arrow" Size="18" Stroke="2.4" /></div>
     </a>
 }
 
-<div class="section-title">Inizia</div>
-<div class="d-grid gap-2">
+<div class="section-head"><h2 class="section-label">Inizia</h2></div>
+<div class="grid-2">
     @foreach (var t in templates)
     {
         <button class="start-card" disabled="@starting" @onclick="() => Start(t.Id)">
-            <span class="play"><Icon Name="play" Size="16" /></span>
-            <span class="flex-grow-1">
-                <span class="name d-block">@t.Name</span>
-                <span class="meta">@t.ExerciseCount esercizi</span>
+            <span class="ico"><Icon Name="play" Size="16" /></span>
+            <span>
+                <span class="name">@t.Name</span>
+                <span class="meta">@t.ExerciseCount esercizi · @t.TotalSets serie</span>
             </span>
         </button>
     }
-    <button class="start-card" disabled="@starting" @onclick="() => Start(null)">
-        <span class="play ghost"><Icon Name="plus" Size="18" /></span>
-        <span class="flex-grow-1">
-            <span class="name d-block">Sessione libera</span>
-            <span class="meta">Scegli gli esercizi mentre ti alleni</span>
+    <button class="start-card ghost" disabled="@starting" @onclick="() => Start(null)">
+        <span class="ico"><Icon Name="plus" Size="18" Stroke="2.2" /></span>
+        <span>
+            <span class="name">Libera</span>
+            <span class="meta">Scegli mentre ti alleni</span>
         </span>
     </button>
-    @if (templates.Count == 0)
-    {
-        <p class="text-muted small mb-0">Suggerimento: <a href="templates">crea una scheda</a> per partire più veloce.</p>
-    }
 </div>
+@if (templates.Count == 0)
+{
+    <p class="page-sub">Suggerimento: <a href="templates">crea una scheda</a> per partire più veloce.</p>
+}
 
-<div class="section-title d-flex justify-content-between">
-    <span>Ultime sessioni</span>
-    @if (recent!.Count > 0)
+<div class="section-head">
+    <h2 class="section-label">Ultime sessioni</h2>
+    @if (recent.Count > 0)
     {
-        <a href="history" class="text-muted text-none" style="letter-spacing:0;text-transform:none">Tutte</a>
+        <a href="history">Tutte</a>
     }
 </div>
 @if (recent.Count == 0)
 {
-    <div class="tile text-muted small">Ancora nessun allenamento. Il primo è il più difficile.</div>
+    <div class="card-s empty">Ancora nessun allenamento. Il primo è il più difficile.</div>
 }
 else
 {
     <SessionList Items="recent" />
 }
 
-<a class="start-card mt-4" href="knee">
-    <span class="play ghost"><Icon Name="knee" Size="18" /></span>
+<a class="card-s knee-link" href="knee">
+    <span class="ico"><Icon Name="knee" Size="22" /></span>
     <span class="flex-grow-1">
-        <span class="name d-block">Ginocchio</span>
-        <span class="meta">Annota un cedimento o un fastidio</span>
+        <span class="d-block fw-semibold">Diario ginocchio</span>
+        <span class="small text-muted">@KneeLine()</span>
     </span>
-    <Icon Name="chevron" Class="text-muted" />
+    <Icon Name="chevron" Size="18" Class="text-muted" />
 </a>
 
 @code {
-    private List<TemplateSummary>? templates;
-    private List<SessionSummary>? recent;
+    /// <summary>Obiettivo di allenamenti a settimana mostrato nella striscia.</summary>
+    private const int WeeklyGoal = 4;
+    private static readonly string[] DayLetters = ["L", "M", "M", "G", "V", "S", "D"];
+
+    private List<TemplateOverview>? templates;
+    private List<SessionSummary> recent = [];
     private SessionSummary? active;
+    private int activeTarget;
+    private KneeNote? lastKnee;
+    private HashSet<DateTime> trainedDays = [];
+    private DateTime weekStart;
+    private int weekCount;
+    private int streakWeeks;
     private bool starting;
+
+    private DateTime Now => Clock.GetLocalNow().DateTime;
 
     protected override async Task OnInitializedAsync()
     {
-        templates = await Templates.GetAllAsync();
-        recent = await Sessions.GetRecentAsync(5);
-        active = await Sessions.GetActiveAsync();
+        templates = await Templates.GetOverviewAsync();
+        var all = await Sessions.GetRecentAsync();
+        active = all.FirstOrDefault(s => s.EndedAt is null);
+        recent = all.Where(s => s != active).Take(3).ToList();
+        lastKnee = (await Knee.GetAsync(Now.Date.AddDays(-365))).FirstOrDefault();
+
+        // Serie previste della sessione in corso: dalla scheda omonima, se c'è.
+        activeTarget = active?.TemplateName is { } name
+            ? templates.FirstOrDefault(t => t.Name == name)?.TotalSets ?? 0
+            : 0;
+
+        weekStart = StatsService.StartOfWeek(Now);
+        trainedDays = all.Select(s => s.StartedAt.Date).ToHashSet();
+        weekCount = all.Count(s => s.StartedAt >= weekStart);
+        streakWeeks = CountStreak(all.Select(s => StatsService.StartOfWeek(s.StartedAt)).ToHashSet(), weekStart);
     }
 
-    private string Greeting() => Clock.GetLocalNow().Hour switch
+    /// <summary>Settimane consecutive con almeno un allenamento. La settimana in corso non rompe la serie se è ancora vuota.</summary>
+    private static int CountStreak(HashSet<DateTime> weeks, DateTime current)
+    {
+        var week = weeks.Contains(current) ? current : current.AddDays(-7);
+        var count = 0;
+        while (weeks.Contains(week))
+        {
+            count++;
+            week = week.AddDays(-7);
+        }
+        return count;
+    }
+
+    private string Greeting() => Now.Hour switch
     {
         < 12 => "Buongiorno",
         < 18 => "Buon pomeriggio",
         _ => "Buonasera",
     };
+
+    private string KneeLine()
+    {
+        if (lastKnee is null) return "Annota un cedimento o un fastidio";
+        var days = (Now.Date - lastKnee.Date.Date).Days;
+        var when = days switch { 0 => "oggi", 1 => "ieri", _ => $"{days} giorni fa" };
+        return $"Ultima voce {when} · {lastKnee.Kind} {lastKnee.Intensity}/10";
+    }
 
     private async Task Start(int? templateId)
     {

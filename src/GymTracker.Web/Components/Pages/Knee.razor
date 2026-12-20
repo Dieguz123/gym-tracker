@@ -5,58 +5,90 @@
 
 <PageTitle>Ginocchio · Gym Tracker</PageTitle>
 
+<div class="eyebrow">Diario</div>
 <h1 class="page-title">Ginocchio</h1>
-<div class="page-sub">Annota cedimenti e fastidi: il riepilogo è pronto da mandare.</div>
+<p class="page-sub">Annota cedimenti e fastidi: il riepilogo è pronto da mandare.</p>
 
-<div class="tile mb-3">
+<section class="card-s mt-4">
     <EditForm Model="form" OnValidSubmit="Save" FormName="knee-note">
         <DataAnnotationsValidator />
-        <div class="segmented mb-3" role="group" aria-label="Tipo di evento">
+        <div class="field-label">Cosa è successo</div>
+        <div class="chips" role="group" aria-label="Tipo di evento">
             @foreach (var kind in Enum.GetValues<KneeEventKind>())
             {
-                <button type="button" class="@(form.Kind == kind ? "on" : "")" @onclick="() => form.Kind = kind">@kind</button>
+                var on = form.Kind == kind;
+                <button type="button" class="chip lg inset @(on ? "on" : "") @(on && kind == KneeEventKind.Cedimento ? "danger" : "")"
+                        aria-pressed="@on" @onclick="() => form.Kind = kind">@kind</button>
             }
         </div>
-        <div class="mb-3">
-            <div class="d-flex justify-content-between">
-                <label class="form-label mb-0" for="intensity">Intensità</label>
-                <span class="fw-bold num">@form.Intensity<span class="text-muted">/10</span></span>
+
+        <div class="intensity">
+            <div>
+                <div class="field-label mb-0">Intensità</div>
+                <div class="v @(Hot ? "hot" : "")" aria-live="polite">@form.Intensity<small>/10</small></div>
             </div>
-            <input id="intensity" type="range" class="form-range" min="0" max="10" step="1" @bind="form.Intensity" @bind:event="oninput" />
+            <div class="btns">
+                <button type="button" aria-label="Meno intenso" @onclick="() => SetIntensity(form.Intensity - 1)"><Icon Name="minus" Size="24" /></button>
+                <button type="button" aria-label="Più intenso" @onclick="() => SetIntensity(form.Intensity + 1)"><Icon Name="plus" Size="24" /></button>
+            </div>
         </div>
-        <div class="mb-2">
-            <InputText class="form-control" placeholder="Durante… (es. squat, scale)" @bind-Value="form.Context" />
+        <div class="int-bar @(Hot ? "hot" : "")">
+            @for (var i = 1; i <= 10; i++)
+            {
+                var level = i;
+                <button type="button" class="@(level <= form.Intensity ? "on" : "")" aria-label="Intensità @level" @onclick="() => SetIntensity(level)"><span></span></button>
+            }
         </div>
-        <div class="mb-2">
-            <input type="datetime-local" class="form-control" @bind="form.Date" aria-label="Data e ora" />
+
+        <label for="ctx" class="field-label mt-4">Durante</label>
+        <InputText id="ctx" class="input-x inset" placeholder="es. squat, scale" @bind-Value="form.Context" />
+        <div class="grid-2 mt-2">
+            <input type="datetime-local" class="input-x inset" @bind="form.Date" aria-label="Data e ora" />
+            <button type="button" class="btn-x btn-outline" style="background:var(--inset)" aria-expanded="@showDetails" @onclick="() => showDetails = !showDetails">
+                @(showDetails ? "− Dettagli" : "+ Dettagli")
+            </button>
         </div>
-        <div class="mb-3">
-            <InputTextArea class="form-control" rows="2" placeholder="Dettagli (facoltativi)" @bind-Value="form.Notes" />
+        @if (showDetails || !string.IsNullOrEmpty(form.Notes))
+        {
+            <InputTextArea class="input-x inset mt-2" rows="3" placeholder="Dettagli (facoltativi)" aria-label="Dettagli" @bind-Value="form.Notes" />
             <ValidationMessage For="() => form.Notes" />
-        </div>
-        <button type="submit" class="btn btn-primary btn-lg w-100">Salva nota</button>
+        }
+        <button type="submit" class="btn-x btn-lime lg block mt-3">Salva nota</button>
     </EditForm>
-</div>
+</section>
 
-<div class="section-title">Riepilogo da copiare</div>
-<div class="d-flex gap-2 mb-2">
-    <select class="form-select" @bind="periodDays" @bind:after="Load">
-        <option value="7">Ultimi 7 giorni</option>
-        <option value="30">Ultimi 30 giorni</option>
-        <option value="90">Ultimi 90 giorni</option>
-    </select>
-    <button class="btn btn-ghost text-nowrap" @onclick="Copy"><Icon Name="@(copied ? "check" : "copy")" Size="16" /> @(copied ? "Copiato" : "Copia")</button>
+<div class="section-head">
+    <h2 class="section-label">Riepilogo per il medico</h2>
+    <div class="seg on-surface" role="group" aria-label="Periodo">
+        @foreach (var days in new[] { 7, 30, 90 })
+        {
+            <button class="@(periodDays == days ? "on" : "")" aria-pressed="@(periodDays == days)" @onclick="() => SetPeriod(days)">@(days)g</button>
+        }
+    </div>
 </div>
-<textarea class="form-control mb-3 font-monospace small" rows="6" readonly>@summary</textarea>
+<section class="card-s">
+    @if (notes is { Count: > 0 })
+    {
+        <div class="mini-stats">
+            <div><div class="v text-down">@notes.Count(n => n.Kind == KneeEventKind.Cedimento)</div><div class="l">cedimenti</div></div>
+            <div><div class="v">@notes.Count(n => n.Kind != KneeEventKind.Cedimento)</div><div class="l">altri eventi</div></div>
+            <div><div class="v">@notes.Average(n => n.Intensity).ToString("0.0")</div><div class="l">intensità media</div></div>
+        </div>
+    }
+    <pre class="summary-pre">@summary</pre>
+    <button class="btn-x btn-outline block mt-3" @onclick="Copy">
+        <Icon Name="@(copied ? "check" : "copy")" Size="16" /> @(copied ? "Copiato" : "Copia riepilogo")
+    </button>
+</section>
 
-<div class="section-title">Voci</div>
+<div class="section-head"><h2 class="section-label">Voci</h2></div>
 @if (notes is null)
 {
-    <p class="text-muted">Caricamento…</p>
+    <p class="empty">Caricamento…</p>
 }
 else if (notes.Count == 0)
 {
-    <div class="tile text-muted small">Nessuna voce nel periodo.</div>
+    <div class="card-s empty">Nessuna voce nel periodo.</div>
 }
 else
 {
@@ -65,21 +97,21 @@ else
         {
             <div class="list-row align-items-start">
                 <div class="grow">
-                    <div>
-                        <span class="pill @(n.Kind == KneeEventKind.Cedimento ? "danger" : "")">@n.Kind</span>
-                        <strong class="ms-1 num">@n.Intensity/10</strong>
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        <span class="pill @(n.Kind == KneeEventKind.Cedimento ? "down" : "")">@n.Kind</span>
+                        <span class="big-num" style="font-size:1.15rem">@n.Intensity/10</span>
                         @if (!string.IsNullOrWhiteSpace(n.Context))
                         {
-                            <span class="text-muted"> · @n.Context</span>
+                            <span class="small text-muted">· @n.Context</span>
                         }
                     </div>
                     <div class="meta mt-1">@n.Date.ToString("ddd d MMM yy · HH:mm")</div>
                     @if (!string.IsNullOrWhiteSpace(n.Notes))
                     {
-                        <div class="small mt-1">@n.Notes</div>
+                        <div class="small mt-1" style="color:var(--text-2)">@n.Notes</div>
                     }
                 </div>
-                <ConfirmButton SizeClass="btn-sm" ButtonClass="btn-icon danger" ConfirmText="Sì" OnConfirm="() => Delete(n)"><Icon Name="x" Size="16" /></ConfirmButton>
+                <ConfirmButton SizeClass="sm" ButtonClass="icon-btn" AriaLabel="Elimina voce" ConfirmText="Sì" OnConfirm="() => Delete(n)"><Icon Name="x" Size="16" Stroke="2.2" /></ConfirmButton>
             </div>
         }
     </div>
@@ -91,6 +123,9 @@ else
     private int periodDays = 30;
     private string summary = "";
     private bool copied;
+    private bool showDetails;
+
+    private bool Hot => form.Intensity >= 7;
 
     protected override async Task OnInitializedAsync()
     {
@@ -98,9 +133,21 @@ else
         await Load();
     }
 
-    private void NewForm() => form = new KneeNote { Date = TruncateToMinute(Clock.GetLocalNow().DateTime) };
+    private void NewForm()
+    {
+        form = new KneeNote { Date = TruncateToMinute(Clock.GetLocalNow().DateTime) };
+        showDetails = false;
+    }
 
     private static DateTime TruncateToMinute(DateTime d) => new(d.Year, d.Month, d.Day, d.Hour, d.Minute, 0);
+
+    private void SetIntensity(int value) => form.Intensity = Math.Clamp(value, 0, 10);
+
+    private async Task SetPeriod(int days)
+    {
+        periodDays = days;
+        await Load();
+    }
 
     private async Task Load()
     {

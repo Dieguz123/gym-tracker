@@ -1,73 +1,103 @@
 @page "/exercises/{Id:int}"
 @inject ExerciseService ExerciseService
 @inject StatsService Stats
+@inject TimeProvider Clock
 
 <PageTitle>@(exercise?.Name ?? "Esercizio") · Gym Tracker</PageTitle>
 
 @if (loaded && exercise is null)
 {
-    <p>Esercizio non trovato. <a href="exercises">Torna agli esercizi</a></p>
+    <p class="empty">Esercizio non trovato. <a href="exercises">Torna agli esercizi</a></p>
     return;
 }
 @if (exercise is null || history is null)
 {
-    <p class="text-muted">Caricamento…</p>
+    <p class="empty">Caricamento…</p>
     return;
 }
 
-<a href="exercises" class="back-link"><Icon Name="back" Size="16" />Esercizi</a>
-<h1 class="page-title">@exercise.Name</h1>
-<div class="page-sub">@exercise.MuscleGroup@(exercise.Notes is null ? "" : $" · {exercise.Notes}")</div>
+<a href="exercises" class="back-link"><Icon Name="back" Size="18" Stroke="2.2" />Esercizi</a>
+<div class="mt-1"><span class="pill caps">@exercise.MuscleGroup</span></div>
+<h1 class="page-title mt-3">@exercise.Name</h1>
+@if (exercise.Notes is not null)
+{
+    <p class="page-sub">@exercise.Notes</p>
+}
 
 @if (history.Count == 0)
 {
-    <div class="tile text-muted small">Nessuna serie registrata per questo esercizio.</div>
+    <div class="card-s empty mt-4">Nessuna serie registrata per questo esercizio.</div>
     return;
 }
 
-<div class="row g-2 mb-3">
-    <div class="col-4">
-        <div class="stat-tile"><div class="label">Max</div><div class="value">@history.Max(h => h.TopWeightKg).ToString("0.#")<small>kg</small></div></div>
+<div class="grid-3 mt-4">
+    <div class="stat-tile accent">
+        <div class="label">1RM st.</div>
+        <div class="value">@best.BestE1RmKg.ToString("0")<span class="unit">kg</span></div>
+        <div class="foot">@E1RmDelta()</div>
     </div>
-    <div class="col-4">
-        <div class="stat-tile"><div class="label">1RM st.</div><div class="value">@history.Max(h => h.BestE1RmKg).ToString("0")<small>kg</small></div></div>
+    <div class="stat-tile">
+        <div class="label">Max</div>
+        <div class="value">@heaviest.TopWeightKg.ToString("0.#")<span class="unit">kg</span></div>
+        <div class="foot">× @heaviest.RepsAtTopWeight · @heaviest.Date.ToString("d MMM")</div>
     </div>
-    <div class="col-4">
-        <div class="stat-tile"><div class="label">Sessioni</div><div class="value">@history.Count</div></div>
+    <div class="stat-tile">
+        <div class="label">Sessioni</div>
+        <div class="value">@history.Count</div>
+        <div class="foot">da @history[0].Date.ToString("d MMM")</div>
     </div>
 </div>
 
-<div class="tile mb-3">
-    <div class="fw-bold">Andamento del carico</div>
-    <LineChart Series="series" Unit="kg" AriaLabel="@($"Andamento del carico per {exercise.Name}")" />
-</div>
-
-<div class="section-title">Sessioni</div>
-<div class="list">
-    <table class="table">
-        <thead>
-            <tr><th>Data</th><th>Top set</th><th>1RM</th><th class="text-end">Volume</th></tr>
-        </thead>
-        <tbody>
-            @foreach (var h in Enumerable.Reverse(history))
+<section class="card-s mt-2">
+    <div class="d-flex justify-content-between align-items-center gap-2">
+        <h2>Andamento del carico</h2>
+        <div class="seg" role="group" aria-label="Periodo">
+            @foreach (var (days, label) in Ranges)
             {
-                <tr>
-                    <td><a href="session/@h.SessionId">@h.Date.ToString("d MMM yy")</a></td>
-                    <td class="fw-bold">@h.TopWeightKg.ToString("0.##") × @h.RepsAtTopWeight</td>
-                    <td>@h.BestE1RmKg.ToString("0.#")</td>
-                    <td class="text-end text-muted">@h.VolumeKg.ToString("N0") kg</td>
-                </tr>
+                <button class="@(rangeDays == days ? "on" : "")" aria-pressed="@(rangeDays == days)" @onclick="() => SetRange(days)">@label</button>
             }
-        </tbody>
-    </table>
+        </div>
+    </div>
+    <div class="mt-2">
+        @if (series[0].Points.Count == 0)
+        {
+            <p class="empty">Nessuna sessione in questo periodo.</p>
+        }
+        else
+        {
+            <LineChart Series="series" Unit="kg" AriaLabel="@($"Andamento del carico per {exercise.Name}")" />
+        }
+    </div>
+</section>
+
+<div class="section-head">
+    <h2 class="section-label">Sessioni</h2>
+    <span class="aside">top set · 1RM · volume</span>
+</div>
+<div class="list">
+    @foreach (var h in Enumerable.Reverse(history))
+    {
+        var isBest = h == best;
+        <a class="list-row" href="session/@h.SessionId">
+            <span class="text-muted small" style="width:56px">@h.Date.ToString("d MMM")</span>
+            <span class="grow big-num" style="font-size:1.3rem">@h.TopWeightKg.ToString("0.##") × @h.RepsAtTopWeight</span>
+            <span class="pill @(isBest ? "accent" : "")" style="min-width:52px;justify-content:center">@h.BestE1RmKg.ToString("0.0")</span>
+            <span class="text-muted small text-end" style="width:64px">@h.VolumeKg.ToString("N0") kg</span>
+        </a>
+    }
 </div>
 
 @code {
     [Parameter] public int Id { get; set; }
 
+    private static readonly (int Days, string Label)[] Ranges = [(30, "1M"), (90, "3M"), (365, "1A"), (0, "Tutto")];
+
     private Exercise? exercise;
     private List<ExerciseSessionStat>? history;
+    private ExerciseSessionStat best = null!;
+    private ExerciseSessionStat heaviest = null!;
     private List<ChartSeries> series = [];
+    private int rangeDays = 90;
     private bool loaded;
 
     protected override async Task OnParametersSetAsync()
@@ -78,11 +108,37 @@
 
         if (history is { Count: > 0 })
         {
-            series =
-            [
-                new("Top set", "--series-1", history.Select(h => new ChartPoint(h.Date, h.TopWeightKg)).ToList()),
-                new("1RM stimato", "--series-2", history.Select(h => new ChartPoint(h.Date, Math.Round(h.BestE1RmKg, 1))).ToList()),
-            ];
+            best = history.MaxBy(h => h.BestE1RmKg)!;
+            heaviest = history.OrderByDescending(h => h.TopWeightKg).ThenByDescending(h => h.RepsAtTopWeight).First();
+            BuildSeries();
         }
+    }
+
+    private void SetRange(int days)
+    {
+        rangeDays = days;
+        BuildSeries();
+    }
+
+    private void BuildSeries()
+    {
+        var from = rangeDays == 0 ? DateTime.MinValue : Clock.GetLocalNow().DateTime.Date.AddDays(-rangeDays);
+        var points = history!.Where(h => h.Date >= from).ToList();
+        series =
+        [
+            new("Top set", "--series-1", points.Select(h => new ChartPoint(h.Date, h.TopWeightKg)).ToList(), Area: true),
+            new("1RM stimato", "--series-2", points.Select(h => new ChartPoint(h.Date, Math.Round(h.BestE1RmKg, 1))).ToList(), Dashed: true),
+        ];
+    }
+
+    /// <summary>Miglioramento del 1RM rispetto a tre mesi fa (o alla prima sessione, se più recente).</summary>
+    private string E1RmDelta()
+    {
+        var cutoff = Clock.GetLocalNow().DateTime.AddDays(-90);
+        var baseline = history!.LastOrDefault(h => h.Date <= cutoff) ?? history![0];
+        var delta = best.BestE1RmKg - baseline.BestE1RmKg;
+        if (delta < 0.5) return history!.Count == 1 ? "primo dato" : "stabile";
+        var span = baseline.Date <= cutoff ? "in 3 mesi" : "dall'inizio";
+        return $"▲ +{delta:0} {span}";
     }
 }

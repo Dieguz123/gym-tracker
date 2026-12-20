@@ -1,111 +1,177 @@
 @page "/exercises"
 @inject ExerciseService ExerciseService
+@inject StatsService Stats
 
 <PageTitle>Esercizi · Gym Tracker</PageTitle>
 
-<h1 class="page-title">Esercizi</h1>
-<div class="page-sub">Tocca un esercizio per vedere progressi e record.</div>
+<header class="page-head">
+    <div>
+        <div class="eyebrow">@(exercises is null ? "\u00a0" : $"{exercises.Count(e => !e.IsArchived)} esercizi")</div>
+        <h1 class="page-title">Esercizi</h1>
+    </div>
+    @if (!formOpen)
+    {
+        <button class="btn-x btn-lime sm" @onclick="New"><Icon Name="plus" Size="16" Stroke="2.8" />Nuovo</button>
+    }
+</header>
 
-<div class="tile mb-3">
-    <div class="form-label mb-2">@(form.Id == 0 ? "Nuovo esercizio" : "Modifica esercizio")</div>
-    <EditForm Model="form" OnValidSubmit="Save" FormName="exercise">
-        <DataAnnotationsValidator />
-        <div class="mb-2">
-            <InputText class="form-control" placeholder="Nome (es. Panca piana)" @bind-Value="form.Name" />
+@if (formOpen)
+{
+    <section class="card-s mt-3">
+        <h2 class="mb-3">@(form.Id == 0 ? "Nuovo esercizio" : "Modifica esercizio")</h2>
+        <EditForm Model="form" OnValidSubmit="Save" FormName="exercise">
+            <DataAnnotationsValidator />
+            <label class="sr-only" for="ex-name">Nome</label>
+            <InputText id="ex-name" class="input-x inset" placeholder="Nome (es. Panca piana)" @bind-Value="form.Name" />
             <ValidationMessage For="() => form.Name" />
-        </div>
-        <div class="mb-2">
-            <InputSelect class="form-select" @bind-Value="form.MuscleGroup">
+            <label class="sr-only" for="ex-group">Gruppo muscolare</label>
+            <InputSelect id="ex-group" class="input-x inset mt-2" @bind-Value="form.MuscleGroup">
                 @foreach (var g in Enum.GetValues<MuscleGroup>())
                 {
                     <option value="@g">@g</option>
                 }
             </InputSelect>
-        </div>
-        <div class="mb-2">
-            <InputTextArea class="form-control" rows="2" placeholder="Note (facoltative)" @bind-Value="form.Notes" />
+            <InputTextArea class="input-x inset mt-2" rows="2" placeholder="Note (facoltative)" aria-label="Note" @bind-Value="form.Notes" />
             <ValidationMessage For="() => form.Notes" />
-        </div>
-        @if (error is not null)
-        {
-            <div class="validation-message mb-2">@error</div>
-        }
-        <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary flex-grow-1">Salva</button>
+            @if (error is not null)
+            {
+                <div class="validation-message">@error</div>
+            }
+            <div class="grid-2 mt-3">
+                <button type="submit" class="btn-x btn-lime">Salva</button>
+                <button type="button" class="btn-x btn-outline" @onclick="Close">Annulla</button>
+            </div>
             @if (form.Id != 0)
             {
-                <button type="button" class="btn btn-ghost" @onclick="Reset">Annulla</button>
+                <div class="mt-2">
+                    @if (form.IsArchived)
+                    {
+                        <button type="button" class="btn-x btn-outline block" @onclick="() => Archive(form.Id, form.Name, false)">Ripristina dall'archivio</button>
+                    }
+                    else
+                    {
+                        <ConfirmButton ButtonClass="btn-x btn-text-down w-100" ConfirmText="Elimina" WrapClass="w-100" OnConfirm="Delete">Elimina esercizio</ConfirmButton>
+                    }
+                </div>
             }
-        </div>
-    </EditForm>
-</div>
+        </EditForm>
+    </section>
+}
 
-<div class="form-check form-switch mb-2">
-    <input class="form-check-input" type="checkbox" id="show-archived" @bind="showArchived" @bind:after="Load" />
-    <label class="form-check-label small text-muted" for="show-archived">Mostra archiviati</label>
+<div class="search mt-3">
+    <Icon Name="search" Size="18" Stroke="2.2" />
+    <input class="input-x" type="search" placeholder="Cerca esercizio" aria-label="Cerca esercizio" @bind="query" @bind:event="oninput" />
 </div>
 
 @if (message is not null)
 {
-    <div class="tile small mb-2">@message</div>
+    <div class="toast-ok mt-3">@message</div>
 }
 
 @if (exercises is null)
 {
-    <p class="text-muted">Caricamento…</p>
+    <p class="empty">Caricamento…</p>
+    return;
 }
-else
-{
-    @foreach (var group in exercises.GroupBy(e => e.MuscleGroup))
+
+<div class="chips scroll mt-3" role="group" aria-label="Filtra per gruppo">
+    <button class="chip @(group is null ? "on" : "")" @onclick="() => group = null">Tutti</button>
+    @foreach (var g in exercises.Select(e => e.MuscleGroup).Distinct().Order())
     {
-        <div class="section-title">@group.Key</div>
-        <div class="list">
-            @foreach (var e in group)
-            {
-                <div class="list-row">
-                    <a href="exercises/@e.Id" class="grow title text-truncate @(e.IsArchived ? "text-muted" : "")" style="color:inherit">
-                        @e.Name
-                        @if (e.IsArchived)
-                        {
-                            <span class="pill ms-1">archiviato</span>
-                        }
-                    </a>
-                    <button class="btn btn-ghost btn-sm" @onclick="() => Edit(e)">Modifica</button>
-                    @if (e.IsArchived)
-                    {
-                        <button class="btn btn-ghost btn-sm" @onclick="() => Archive(e, false)">Ripristina</button>
-                    }
-                    else
-                    {
-                        <ConfirmButton SizeClass="btn-sm" ConfirmText="Sì" OnConfirm="() => Delete(e)"><Icon Name="x" Size="14" /></ConfirmButton>
-                    }
-                </div>
-            }
-        </div>
+        <button class="chip @(group == g ? "on" : "")" @onclick="() => group = g">@g</button>
     }
+</div>
+
+@{
+    var visible = Filtered().ToList();
 }
+@if (visible.Count == 0)
+{
+    <div class="card-s empty mt-4">Nessun esercizio trovato.</div>
+}
+@foreach (var grp in visible.GroupBy(e => e.MuscleGroup))
+{
+    <div class="section-head">
+        <h2 class="section-label">@grp.Key</h2>
+        <span class="aside">@grp.Count()</span>
+    </div>
+    <div class="list">
+        @foreach (var e in grp)
+        {
+            var o = overview.GetValueOrDefault(e.Id);
+            <div class="list-row @(e.IsArchived ? "muted" : "")">
+                <a href="exercises/@e.Id" class="grow d-flex align-items-center gap-3 text-reset">
+                    <span class="grow">
+                        <span class="title d-block">@e.Name @if (e.IsArchived) { <span class="pill ms-1">archiviato</span> }</span>
+                        <span class="meta d-block">@Meta(o)</span>
+                    </span>
+                    @if (o is not null)
+                    {
+                        <Sparkline Values="o.RecentE1RmKg" />
+                        <span class="rm-block" style="width:48px">
+                            <span class="v d-block text-white" style="font-size:1.4rem">@o.BestE1RmKg.ToString("0")</span>
+                            <span class="l d-block">1RM</span>
+                        </span>
+                    }
+                </a>
+                <button class="icon-btn" aria-label="Modifica @e.Name" @onclick="() => Edit(e)"><Icon Name="edit" Size="16" /></button>
+            </div>
+        }
+    </div>
+}
+
+<label class="switch-row mt-3">
+    <span>Mostra archiviati</span>
+    <input type="checkbox" @bind="showArchived" @bind:after="Load" />
+</label>
 
 @code {
     private List<Exercise>? exercises;
+    private Dictionary<int, ExerciseOverview> overview = [];
     private Exercise form = new();
+    private bool formOpen;
     private string? error;
     private string? message;
     private bool showArchived;
+    private string query = "";
+    private MuscleGroup? group;
 
-    protected override Task OnInitializedAsync() => Load();
+    protected override async Task OnInitializedAsync()
+    {
+        overview = await Stats.GetExerciseOverviewAsync();
+        await Load();
+    }
 
     private async Task Load() => exercises = await ExerciseService.GetAllAsync(showArchived);
+
+    private IEnumerable<Exercise> Filtered() => exercises!
+        .Where(e => group is null || e.MuscleGroup == group)
+        .Where(e => string.IsNullOrWhiteSpace(query) || e.Name.Contains(query.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
+    private static string Meta(ExerciseOverview? o) => o is null
+        ? "Mai fatto"
+        : $"{o.SessionCount} {(o.SessionCount == 1 ? "sessione" : "sessioni")} · max {o.MaxKg:0.##} kg";
+
+    private void New()
+    {
+        form = new Exercise { MuscleGroup = group ?? MuscleGroup.Petto };
+        error = null;
+        message = null;
+        formOpen = true;
+    }
 
     private void Edit(Exercise e)
     {
         // Copia: il form non deve modificare la riga in lista finché non si salva.
         form = new Exercise { Id = e.Id, Name = e.Name, MuscleGroup = e.MuscleGroup, Notes = e.Notes, IsArchived = e.IsArchived };
         error = null;
+        message = null;
+        formOpen = true;
     }
 
-    private void Reset()
+    private void Close()
     {
-        form = new Exercise();
+        formOpen = false;
         error = null;
     }
 
@@ -114,28 +180,31 @@ else
         error = await ExerciseService.SaveAsync(form);
         if (error is not null) return;
         message = $"\"{form.Name}\" salvato.";
-        Reset();
+        Close();
         await Load();
     }
 
-    private async Task Delete(Exercise e)
+    private async Task Delete()
     {
-        if (await ExerciseService.DeleteAsync(e.Id))
+        if (await ExerciseService.DeleteAsync(form.Id))
         {
-            message = $"\"{e.Name}\" eliminato.";
+            message = $"\"{form.Name}\" eliminato.";
         }
         else
         {
             // Già usato in sessioni o schede: lo archiviamo per non perdere lo storico.
-            await ExerciseService.SetArchivedAsync(e.Id, true);
-            message = $"\"{e.Name}\" è già usato nello storico o in una scheda: l'ho archiviato invece di eliminarlo.";
+            await ExerciseService.SetArchivedAsync(form.Id, true);
+            message = $"\"{form.Name}\" è già usato nello storico o in una scheda: l'ho archiviato invece di eliminarlo.";
         }
+        Close();
         await Load();
     }
 
-    private async Task Archive(Exercise e, bool archived)
+    private async Task Archive(int id, string name, bool archived)
     {
-        await ExerciseService.SetArchivedAsync(e.Id, archived);
+        await ExerciseService.SetArchivedAsync(id, archived);
+        message = $"\"{name}\" ripristinato.";
+        Close();
         await Load();
     }
 }

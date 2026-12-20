@@ -3,10 +3,10 @@
 <div class="viz-root">
     @if (Series.Count > 1)
     {
-        <div class="viz-legend mb-1">
+        <div class="viz-legend">
             @foreach (var s in Series)
             {
-                <span><span class="swatch" style="background: var(@s.ColorVar)"></span>@s.Name</span>
+                <span><span class="swatch @(s.Dashed ? "dashed" : "")" style="background: var(@s.ColorVar)"></span>@s.Name</span>
             }
         </div>
     }
@@ -14,7 +14,7 @@
     <div class="viz-tooltip">
         @if (hoverDate is { } d)
         {
-            <strong>@d.ToString("dd/MM/yy")</strong>
+            <strong>@d.ToString("d MMM yy")</strong>
             @foreach (var s in Series)
             {
                 var p = s.Points.FirstOrDefault(p => p.X == d);
@@ -37,39 +37,47 @@
             var y = Y(t);
             <g>
                 <line x1="@PadL" x2="@(W - PadR)" y1="@F(y)" y2="@F(y)" stroke="var(--grid)" stroke-width="1" />
-                <text x="@(PadL - 6)" y="@F(y + 4)" text-anchor="end" font-size="11" fill="var(--text-secondary)">@t.ToString("0.#")</text>
+                <text x="@(PadL - 8)" y="@F(y + 4)" text-anchor="end" font-size="12" fill="var(--faint)">@t.ToString("0.#")</text>
             </g>
         }
 
         @* Etichette asse X: prima e ultima data *@
         @if (dates.Count > 0)
         {
-            <g font-size="11" fill="var(--text-secondary)">
-                <text x="@F(X(dates[0]))" y="@(H - 6)" text-anchor="@(dates.Count == 1 ? "middle" : "start")">@dates[0].ToString("dd/MM/yy")</text>
+            <g font-size="12" fill="var(--faint)">
+                <text x="@F(X(dates[0]))" y="@(H - 4)" text-anchor="@(dates.Count == 1 ? "middle" : "start")">@dates[0].ToString("d MMM")</text>
                 @if (dates.Count > 1)
                 {
-                    <g><text x="@F(X(dates[^1]))" y="@(H - 6)" text-anchor="end">@dates[^1].ToString("dd/MM/yy")</text></g>
+                    <g><text x="@F(X(dates[^1]))" y="@(H - 4)" text-anchor="end">@dates[^1].ToString("d MMM")</text></g>
                 }
             </g>
-        }
         }
 
         @* Crosshair *@
         @if (hoverDate is { } hd)
         {
-            <line x1="@F(X(hd))" x2="@F(X(hd))" y1="@PadT" y2="@(H - PadB)" stroke="var(--text-secondary)" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="@F(X(hd))" x2="@F(X(hd))" y1="@PadT" y2="@(H - PadB)" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3" />
         }
 
         @foreach (var s in Series)
         {
             var pts = s.Points.OrderBy(p => p.X).ToList();
-            <polyline fill="none" stroke="var(@s.ColorVar)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"
-                      points="@string.Join(" ", pts.Select(p => $"{F(X(p.X))},{F(Y(p.Y))}"))" />
+            var line = string.Join(" ", pts.Select(p => $"{F(X(p.X))},{F(Y(p.Y))}"));
+            if (s.Area && pts.Count > 1)
+            {
+                <polygon points="@line @F(X(pts[^1].X)),@F(H - PadB) @F(X(pts[0].X)),@F(H - PadB)" fill="var(@s.ColorVar)" fill-opacity=".1" />
+            }
+            <polyline fill="none" stroke="var(@s.ColorVar)" stroke-width="@(s.Dashed ? 2 : 3)" stroke-linejoin="round" stroke-linecap="round"
+                      stroke-dasharray="@(s.Dashed ? "5 5" : "none")" points="@line" />
             @foreach (var p in pts)
             {
                 var active = hoverDate == p.X;
-                <circle cx="@F(X(p.X))" cy="@F(Y(p.Y))" r="@(active ? 5 : 4)" fill="var(@s.ColorVar)"
-                        stroke="var(--surface-1)" stroke-width="2" />
+                var isLast = p == pts[^1];
+                if (active || isLast)
+                {
+                    <circle cx="@F(X(p.X))" cy="@F(Y(p.Y))" r="@(s.Dashed ? 4 : 6)" fill="@(s.Dashed ? $"var({s.ColorVar})" : "var(--bg)")"
+                            stroke="var(@s.ColorVar)" stroke-width="3" />
+                }
             }
         }
 
@@ -90,7 +98,7 @@
     [Parameter] public string Unit { get; set; } = "";
     [Parameter] public string AriaLabel { get; set; } = "Grafico";
 
-    private const double W = 600, H = 220, PadL = 44, PadR = 14, PadT = 10, PadB = 24;
+    private const double W = 340, H = 200, PadL = 34, PadR = 8, PadT = 10, PadB = 22;
 
     private List<DateTime> dates = [];
     private List<double> yTicks = [];

@@ -1,32 +1,38 @@
+@* Righe sessione: giorno in grande, scheda, durata e serie, volume a destra. *@
 <div class="list">
     @foreach (var s in Items)
     {
+        var live = s.EndedAt is null;
         <a class="list-row" href="session/@s.Id">
+            <div class="date-block @(live ? "live" : "")">
+                <div class="d">@s.StartedAt.Day</div>
+                <div class="wd">@s.StartedAt.ToString("ddd").TrimEnd('.')</div>
+            </div>
             <div class="grow">
-                <div class="title text-truncate">
-                    @(s.TemplateName ?? "Sessione libera")
-                    @if (s.EndedAt is null)
-                    {
-                        <span class="pill live ms-1">in corso</span>
-                    }
-                </div>
-                <div class="meta">
-                    @s.StartedAt.ToString("ddd d MMM · HH:mm")
-                    @if (s.Duration is { } d)
-                    {
-                        <text> · @((int)d.TotalMinutes) min</text>
-                    }
-                </div>
+                <div class="title">@(s.TemplateName ?? "Sessione libera")</div>
+                <div class="meta">@Meta(s)</div>
             </div>
-            <div class="text-end num">
-                <div class="fw-bold">@s.SetCount <span class="text-muted small fw-normal">serie</span></div>
-                <div class="meta">@s.VolumeKg.ToString("N0") kg</div>
-            </div>
-            <Icon Name="chevron" Size="18" Class="chev" />
+            @if (live)
+            {
+                <span class="pill live">LIVE</span>
+            }
+            else
+            {
+                <div class="big-num">@FormatTonnes(s.VolumeKg)<small> t</small></div>
+            }
         </a>
     }
 </div>
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<SessionSummary> Items { get; set; } = [];
+
+    private static string Meta(SessionSummary s)
+    {
+        var sets = s.SetCount == 1 ? "1 serie" : $"{s.SetCount} serie";
+        if (s.EndedAt is null) return $"In corso · {sets}";
+        return s.Duration is { } d ? $"{(int)d.TotalMinutes} min · {sets}" : sets;
+    }
+
+    public static string FormatTonnes(double kg) => (kg / 1000).ToString(kg < 10_000 ? "0.0" : "0");
 }

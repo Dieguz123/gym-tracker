@@ -4,60 +4,54 @@
 
 <PageTitle>Statistiche · Gym Tracker</PageTitle>
 
+<div class="eyebrow">Ultime @Weeks settimane</div>
 <h1 class="page-title">Statistiche</h1>
 
 @if (weekly is null || records is null)
 {
-    <p class="text-muted">Caricamento…</p>
+    <p class="empty">Caricamento…</p>
     return;
 }
 
-<div class="section-title">Serie a settimana per gruppo</div>
-<div class="list mb-2">
-    <div class="table-responsive">
-        <table class="table table-weekly">
-            <thead>
-                <tr>
-                    <th>Gruppo</th>
-                    @foreach (var w in weekly.WeekStarts)
-                    {
-                        <th>@(w == weekly.WeekStarts[^1] ? "Ora" : w.ToString("d/M"))</th>
-                    }
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var row in weekly.Rows)
+<section class="card-s mt-4">
+    <h2>Serie a settimana per gruppo</h2>
+    <p class="small text-muted mb-0 mt-1">Zona utile: 10–20 serie per gruppo.</p>
+    <div class="heat-scroll">
+        <div class="heat-grid" style="--weeks:@weekly.WeekStarts.Count">
+            <span></span>
+            @foreach (var w in weekly.WeekStarts)
+            {
+                var now = w == weekly.WeekStarts[^1];
+                <span class="wk @(now ? "now" : "")">@(now ? "Ora" : w.ToString("d/M"))</span>
+            }
+            @foreach (var row in weekly.Rows)
+            {
+                <span class="grp">@row.MuscleGroup</span>
+                @foreach (var n in row.SetsPerWeek)
                 {
-                    <tr>
-                        <td>@row.MuscleGroup</td>
-                        @foreach (var n in row.SetsPerWeek)
-                        {
-                            <td><span class="@CellClass(n)">@(n == 0 ? "·" : n)</span></td>
-                        }
-                    </tr>
+                    <span class="heat @CellClass(n)">@(n == 0 ? "·" : n)</span>
                 }
-                <tr class="fw-bold">
-                    <td>Totale</td>
-                    @for (var i = 0; i < weekly.WeekStarts.Count; i++)
-                    {
-                        var index = i;
-                        <td>@weekly.Rows.Sum(r => r.SetsPerWeek[index])</td>
-                    }
-                </tr>
-            </tbody>
-        </table>
+            }
+            <span class="sep"></span>
+            <span class="grp fw-bold text-white">Totale</span>
+            @for (var i = 0; i < weekly.WeekStarts.Count; i++)
+            {
+                var index = i;
+                <span class="tot">@weekly.Rows.Sum(r => r.SetsPerWeek[index])</span>
+            }
+        </div>
     </div>
-</div>
-<div class="d-flex gap-3 small text-muted flex-wrap">
-    <span><span class="heat heat-1">1–9</span> poche</span>
-    <span><span class="heat heat-2">10–20</span> zona utile</span>
-    <span><span class="heat heat-3">20+</span> tante</span>
-</div>
+    <div class="d-flex flex-wrap gap-3 mt-3 small text-muted">
+        <span class="d-inline-flex align-items-center gap-2"><i class="heat-1" style="width:14px;height:14px;border-radius:4px"></i>1–9 poche</span>
+        <span class="d-inline-flex align-items-center gap-2"><i class="heat-2" style="width:14px;height:14px;border-radius:4px"></i>10–20 zona utile</span>
+        <span class="d-inline-flex align-items-center gap-2"><i class="heat-3" style="width:14px;height:14px;border-radius:4px"></i>20+ tante</span>
+    </div>
+</section>
 
-<div class="section-title">Record personali</div>
+<div class="section-head"><h2 class="section-label">Record personali</h2></div>
 @if (records.Count == 0)
 {
-    <div class="tile text-muted small">Nessun dato: registra qualche serie con un peso.</div>
+    <div class="card-s empty">Nessun dato: registra qualche serie con un peso.</div>
 }
 else
 {
@@ -66,39 +60,37 @@ else
         {
             <a class="list-row" href="exercises/@r.ExerciseId">
                 <div class="grow">
-                    <div class="title text-truncate">@r.ExerciseName</div>
-                    <div class="meta">@r.MuscleGroup</div>
+                    <div class="title">@r.ExerciseName</div>
+                    <div class="meta">@r.HeaviestKg.ToString("0.##") kg × @r.HeaviestReps · @r.HeaviestDate.ToString("d MMM yy")</div>
                 </div>
-                <div class="text-end num">
-                    <div class="fw-bold">@r.HeaviestKg.ToString("0.##") kg × @r.HeaviestReps</div>
-                    <div class="meta">@r.HeaviestDate.ToString("d MMM yy")</div>
-                </div>
-                <div class="text-end num" style="min-width:4.5rem">
-                    <div class="fw-bold" style="color:var(--accent)">@r.BestE1RmKg.ToString("0")</div>
-                    <div class="meta">1RM st.</div>
+                <div class="rm-block">
+                    <div class="v">@r.BestE1RmKg.ToString("0")</div>
+                    <div class="l">1RM ST.</div>
                 </div>
             </a>
         }
     </div>
-    <p class="small text-muted mt-2">1RM stimato con la formula di Epley: peso × (1 + reps/30).</p>
+    <p class="small mt-2" style="color:var(--faint)">1RM stimato con Epley: peso × (1 + reps/30).</p>
 }
 
 @code {
+    private const int Weeks = 6;
     private WeeklySetsReport? weekly;
     private List<PersonalRecord>? records;
 
     protected override async Task OnInitializedAsync()
     {
-        weekly = await StatsService.GetWeeklySetsAsync(6, Clock.GetLocalNow().DateTime);
-        records = await StatsService.GetPersonalRecordsAsync();
+        weekly = await StatsService.GetWeeklySetsAsync(Weeks, Clock.GetLocalNow().DateTime);
+        // I record più pesanti in cima: sono quelli che si guardano.
+        records = (await StatsService.GetPersonalRecordsAsync()).OrderByDescending(r => r.BestE1RmKg).ToList();
     }
 
-    // Una sola tinta, dal chiaro allo scuro: più serie = più intenso (sequenziale, non semaforo).
+    // Una sola tinta, dal tenue al pieno: più serie = più intenso (sequenziale, non semaforo).
     private static string CellClass(int n) => n switch
     {
-        0 => "heat heat-0",
-        < 10 => "heat heat-1",
-        <= 20 => "heat heat-2",
-        _ => "heat heat-3",
+        0 => "heat-0",
+        < 10 => "heat-1",
+        <= 20 => "heat-2",
+        _ => "heat-3",
     };
 }

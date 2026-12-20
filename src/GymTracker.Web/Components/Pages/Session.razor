@@ -7,53 +7,101 @@
 
 @if (notFound)
 {
-    <p>Sessione non trovata. <a href="">Torna alla home</a></p>
+    <p class="empty">Sessione non trovata. <a href="">Torna alla home</a></p>
     return;
 }
 @if (session is null)
 {
-    <p class="text-muted">Caricamento…</p>
+    <p class="empty">Caricamento…</p>
     return;
 }
 
-<a href="" class="back-link"><Icon Name="back" Size="16" />Oggi</a>
-<div class="d-flex justify-content-between align-items-start">
-    <h1 class="page-title">@(session.WorkoutTemplate?.Name ?? "Sessione libera")</h1>
-    @if (session.EndedAt is null)
+<div class="session-top">
+    <a href="" class="back-link"><Icon Name="back" Size="18" Stroke="2.2" />Oggi</a>
+    @if (live)
     {
-        <span class="pill live mt-2">● In corso</span>
+        <span class="pill live">IN CORSO</span>
     }
     else
     {
-        <span class="pill mt-2">Conclusa</span>
+        <span class="pill caps">Conclusa</span>
     }
-</div>
-<div class="page-sub">
-    @session.StartedAt.ToString("dddd d MMMM · HH:mm")
-    @if (session.EndedAt is { } end)
-    {
-        <text>–@end.ToString("HH:mm")</text>
-    }
-    · <span class="num">@blocks.Sum(b => b.Sets.Count)</span> serie
 </div>
 
-@foreach (var block in blocks)
+<div class="session-head">
+    <div class="min-w-0">
+        <h1 class="page-title">@(session.WorkoutTemplate?.Name ?? "Sessione libera")</h1>
+        <div class="page-sub">@session.StartedAt.ToString("ddd d MMM · 'dalle' HH:mm")</div>
+    </div>
+    <div class="timer-big">
+        <div class="v">
+            @if (session.EndedAt is { } end)
+            {
+                @Elapsed.Format(end - session.StartedAt)
+            }
+            else
+            {
+                <Elapsed Since="session.StartedAt" />
+            }
+        </div>
+        <div class="l">DURATA</div>
+    </div>
+</div>
+
+@if (targetTotal > 0)
 {
+    <div class="progress-seg" role="img" aria-label="@setTotal serie su @targetTotal">
+        @for (var i = 0; i < Math.Min(targetTotal, 30); i++)
+        {
+            <div class="@(i < SegmentsOn ? "on" : "")"></div>
+        }
+    </div>
+}
+<div class="progress-meta">
+    <span><b>@setTotal</b>@(targetTotal > 0 ? $" / {targetTotal}" : "") serie</span>
+    <span><b>@volume.ToString("N0")</b> kg di volume</span>
+</div>
+
+@for (var bi = 0; bi < blocks.Count; bi++)
+{
+    var block = blocks[bi];
+    var number = bi + 1;
     var met = block.Target is { } tg && block.Sets.Count >= tg.TargetSets;
-    <div class="ex-card @(met ? "done" : "")">
+
+    if (block.Exercise.Id != openId)
+    {
+        <section class="ex-card">
+            <button type="button" class="ex-collapsed" @onclick="() => openId = block.Exercise.Id" aria-expanded="false">
+                @if (met)
+                {
+                    <span class="check"><Icon Name="check" Size="16" Stroke="3" /></span>
+                }
+                else
+                {
+                    <span class="check todo">@number</span>
+                }
+                <span class="grow">
+                    <span class="t d-block">@block.Exercise.Name</span>
+                    <span class="m d-block">@CollapsedMeta(block)</span>
+                </span>
+                <span class="count @(met ? "met" : "")">@TargetLabel(block)</span>
+            </button>
+        </section>
+        continue;
+    }
+
+    <section class="ex-card current">
         <div class="ex-head">
             <a href="exercises/@block.Exercise.Id" class="ex-name">@block.Exercise.Name</a>
-            @if (block.Target is { } t)
+            @if (TargetLabel(block) is { Length: > 0 } label)
             {
-                <span class="ex-target @(met ? "met" : "")">
-                    @block.Sets.Count/@t.TargetSets · @(t.RepsMin == t.RepsMax ? $"{t.RepsMin}" : $"{t.RepsMin}–{t.RepsMax}") reps
-                </span>
+                <span class="pill">@label</span>
             }
         </div>
         <div class="ex-prev">
             @if (block.Previous is { } prev)
             {
-                <text>Ultima volta, @prev.Date.ToString("d MMM"): <span class="num">@string.Join("  ·  ", prev.Sets.Select(Format))</span></text>
+                <text>Ultima volta, @prev.Date.ToString("d MMM") · <b class="num">@string.Join(" · ", prev.Sets.Select(Format))</b></text>
             }
             else
             {
@@ -61,86 +109,94 @@
             }
         </div>
 
-        @for (var i = 0; i < block.Sets.Count; i++)
+        @if (block.Sets.Count > 0)
         {
-            var set = block.Sets[i];
-            <div class="set-row">
-                <span class="idx">@(i + 1)</span>
-                <span class="val">@set.WeightKg.ToString("0.##") <small>kg</small> × @set.Reps</span>
-                @Trend(block, i)
-                <button class="btn-icon danger" aria-label="Elimina serie" @onclick="() => DeleteSet(block, set)"><Icon Name="x" Size="16" /></button>
+            <div class="sets">
+                @for (var i = 0; i < block.Sets.Count; i++)
+                {
+                    var set = block.Sets[i];
+                    var trend = Trend(block, i);
+                    <div class="set-row">
+                        <span class="idx">@(i + 1)</span>
+                        <span class="val">@set.WeightKg.ToString("0.##")<small> kg</small> × @set.Reps</span>
+                        @if (trend is not null)
+                        {
+                            <span class="trend @trend.Value.Css">@trend.Value.Text</span>
+                        }
+                        <button class="icon-btn" aria-label="Elimina serie @(i + 1)" @onclick="() => DeleteSet(block, set)"><Icon Name="x" Size="16" Stroke="2.2" /></button>
+                    </div>
+                }
             </div>
         }
 
         <div class="entry">
             <div class="stepper">
-                <button type="button" aria-label="Meno peso" @onclick="() => StepWeight(block, -WeightStep)"><Icon Name="minus" /></button>
-                <div class="field">
-                    <input type="number" inputmode="decimal" step="0.5" min="0" placeholder="–" aria-label="Peso in kg" @bind="block.WeightInput" />
-                    <span class="unit">kg</span>
+                <label for="w-@block.Exercise.Id">PESO</label>
+                <div class="val">
+                    <input id="w-@block.Exercise.Id" type="number" inputmode="decimal" step="0.5" min="0" placeholder="0" @bind="block.WeightInput" />
                 </div>
-                <button type="button" aria-label="Più peso" @onclick="() => StepWeight(block, WeightStep)"><Icon Name="plus" /></button>
+                <div class="btns">
+                    <button type="button" aria-label="Meno 2,5 kg" @onclick="() => StepWeight(block, -WeightStep)"><Icon Name="minus" Size="22" /></button>
+                    <button type="button" aria-label="Più 2,5 kg" @onclick="() => StepWeight(block, WeightStep)"><Icon Name="plus" Size="22" /></button>
+                </div>
             </div>
             <div class="stepper">
-                <button type="button" aria-label="Meno ripetizioni" @onclick="() => StepReps(block, -1)"><Icon Name="minus" /></button>
-                <div class="field">
-                    <input type="number" inputmode="numeric" step="1" min="1" placeholder="–" aria-label="Ripetizioni" @bind="block.RepsInput" />
-                    <span class="unit">reps</span>
+                <label for="r-@block.Exercise.Id">RIPETIZIONI</label>
+                <div class="val">
+                    <input id="r-@block.Exercise.Id" type="number" inputmode="numeric" step="1" min="1" placeholder="0" @bind="block.RepsInput" />
                 </div>
-                <button type="button" aria-label="Più ripetizioni" @onclick="() => StepReps(block, 1)"><Icon Name="plus" /></button>
+                <div class="btns">
+                    <button type="button" aria-label="Meno una ripetizione" @onclick="() => StepReps(block, -1)"><Icon Name="minus" Size="22" /></button>
+                    <button type="button" aria-label="Più una ripetizione" @onclick="() => StepReps(block, 1)"><Icon Name="plus" Size="22" /></button>
+                </div>
             </div>
         </div>
-        <button class="btn btn-soft btn-lg add-set" disabled="@busy" @onclick="() => AddSet(block)">
-            <Icon Name="check" Size="18" /> Registra serie @(block.Sets.Count + 1)
+        <button class="btn-x btn-lime lg block mt-3" disabled="@busy" @onclick="() => AddSet(block)">
+            <Icon Name="check" Size="20" Stroke="2.8" /> Registra serie @(block.Sets.Count + 1)
         </button>
         @if (block.Error is not null)
         {
             <div class="validation-message">@block.Error</div>
         }
-    </div>
+        @if (live && lastSetAt is { } last)
+        {
+            <div class="rest-line"><Icon Name="timer" Size="15" Stroke="2.2" /> Recupero <b><Elapsed Since="last" /></b></div>
+        }
+    </section>
 }
 
-<div class="ex-card">
-    <label class="form-label" for="add-ex">Aggiungi esercizio</label>
-    <div class="d-flex gap-2">
-        <select id="add-ex" class="form-select" @bind="addExerciseId">
-            <option value="0">Scegli…</option>
-            @foreach (var group in available.GroupBy(e => e.MuscleGroup))
-            {
-                <optgroup label="@group.Key">
-                    @foreach (var e in group)
-                    {
-                        <option value="@e.Id">@e.Name</option>
-                    }
-                </optgroup>
-            }
-        </select>
-        <button class="btn btn-ghost" disabled="@(addExerciseId == 0)" @onclick="AddExercise"><Icon Name="plus" Size="18" /></button>
-    </div>
+<div class="add-ex">
+    <label for="add-ex" class="sr-only">Aggiungi esercizio</label>
+    <select id="add-ex" class="input-x" @bind="addExerciseId">
+        <option value="0">Aggiungi esercizio…</option>
+        @foreach (var group in available.GroupBy(e => e.MuscleGroup))
+        {
+            <optgroup label="@group.Key">
+                @foreach (var e in group)
+                {
+                    <option value="@e.Id">@e.Name</option>
+                }
+            </optgroup>
+        }
+    </select>
+    <button class="btn-x btn-outline" style="width:52px;padding:0" aria-label="Aggiungi" disabled="@(addExerciseId == 0)" @onclick="AddExercise"><Icon Name="plus" Size="20" Stroke="2.4" /></button>
 </div>
 
-<label class="form-label" for="notes">Note</label>
-<textarea id="notes" class="form-control mb-3" rows="2" placeholder="Come è andata? (si salva da sola)"
+<label class="field-label mt-4" for="notes">Note</label>
+<textarea id="notes" class="input-x" rows="2" placeholder="Come è andata? Si salva da sola"
           @bind="notes" @bind:after="SaveNotes"></textarea>
 
-<div class="d-flex gap-2 justify-content-between align-items-center mb-2">
-    @if (session.EndedAt is not null)
+<div class="d-grid gap-2 mt-4">
+    @if (live)
     {
-        <button class="btn btn-ghost" @onclick="Reopen">Riapri</button>
+        <button class="btn-x btn-white lg" @onclick="Finish">Termina allenamento</button>
     }
     else
     {
-        <span></span>
+        <button class="btn-x btn-outline lg" @onclick="Reopen">Riapri sessione</button>
     }
-    <ConfirmButton OnConfirm="Delete" ConfirmText="Elimina davvero" SizeClass="btn-sm">Elimina sessione</ConfirmButton>
+    <ConfirmButton OnConfirm="Delete" ConfirmText="Elimina davvero" ButtonClass="btn-x btn-text-down" WrapClass="w-100">Elimina sessione</ConfirmButton>
 </div>
-
-@if (session.EndedAt is null)
-{
-    <div class="mt-3">
-        <button class="btn btn-primary btn-lg w-100" @onclick="Finish"><Icon Name="check" Size="18" /> Termina allenamento</button>
-    </div>
-}
 
 @code {
     [Parameter] public int Id { get; set; }
@@ -152,6 +208,14 @@
     private List<Block> blocks = [];
     private List<Exercise> allExercises = [];
     private int addExerciseId;
+    private int? openId;
+
+    private bool live => session?.EndedAt is null;
+    private int setTotal => blocks.Sum(b => b.Sets.Count);
+    private double volume => blocks.Sum(b => b.Sets.Sum(s => s.WeightKg * s.Reps));
+    private int targetTotal => blocks.Sum(b => b.Target?.TargetSets ?? 0);
+    private int SegmentsOn => blocks.Sum(b => b.Target is { } t ? Math.Min(b.Sets.Count, t.TargetSets) : 0);
+    private DateTime? lastSetAt => blocks.SelectMany(b => b.Sets).Select(s => (DateTime?)s.LoggedAt).Max();
 
     private IEnumerable<Exercise> available =>
         allExercises.Where(e => blocks.All(b => b.Exercise.Id != e.Id));
@@ -165,6 +229,7 @@
         public double? WeightInput { get; set; }
         public int? RepsInput { get; set; }
         public string? Error { get; set; }
+        public bool Met => Target is { } t && Sets.Count >= t.TargetSets;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -200,7 +265,15 @@
             block.Previous = previous.GetValueOrDefault(block.Exercise.Id);
             Prefill(block);
         }
+
+        openId = NextOpen();
     }
+
+    /// <summary>L'esercizio da tenere aperto: il primo della scheda non ancora completato, altrimenti l'ultimo.</summary>
+    private int? NextOpen() =>
+        (blocks.FirstOrDefault(b => b.Target is not null && !b.Met)
+         ?? blocks.LastOrDefault(b => b.Target is null)
+         ?? blocks.LastOrDefault())?.Exercise.Id;
 
     /// <summary>Precompila con l'ultima serie di oggi, oppure con la serie corrispondente della volta scorsa.</summary>
     private static void Prefill(Block block)
@@ -237,8 +310,12 @@
         try
         {
             var set = await Sessions.AddSetAsync(session!.Id, block.Exercise.Id, weight, reps);
+            var wasMet = block.Met;
             block.Sets.Add(set);
             Prefill(block);
+            // Obiettivo appena raggiunto: passa al prossimo esercizio della scheda.
+            if (!wasMet && block.Met)
+                openId = NextOpen();
         }
         finally
         {
@@ -262,6 +339,7 @@
         block.Previous = previous.GetValueOrDefault(exercise.Id);
         Prefill(block);
         blocks.Add(block);
+        openId = exercise.Id;
         addExerciseId = 0;
     }
 
@@ -287,18 +365,31 @@
 
     private static string Format(SetValue s) => $"{s.WeightKg:0.##}×{s.Reps}";
 
-    private static MarkupString Trend(Block block, int index)
+    private static string TargetLabel(Block block) => block.Target is { } t
+        ? $"{block.Sets.Count}/{t.TargetSets} · {(t.RepsMin == t.RepsMax ? $"{t.RepsMin}" : $"{t.RepsMin}–{t.RepsMax}")}"
+        : block.Sets.Count > 0 ? $"{block.Sets.Count} serie" : "";
+
+    private static string CollapsedMeta(Block block)
+    {
+        if (block.Sets.Count > 0)
+            return string.Join(" · ", block.Sets.Select(s => $"{s.WeightKg:0.##}×{s.Reps}"));
+        return block.Previous is { } prev
+            ? $"Ultima volta: {string.Join(" · ", prev.Sets.Select(Format))}"
+            : "Prima volta per questo esercizio";
+    }
+
+    private static (string Css, string Text)? Trend(Block block, int index)
     {
         if (block.Previous?.Sets.ElementAtOrDefault(index) is not { } before)
-            return new MarkupString("");
+            return null;
         var now = block.Sets[index];
         var delta = StatsService.EstimateOneRepMax(now.WeightKg, now.Reps)
                     - StatsService.EstimateOneRepMax(before.WeightKg, before.Reps);
         return delta switch
         {
-            > 0.01 => new MarkupString("<span class=\"trend up\">▲ meglio</span>"),
-            < -0.01 => new MarkupString("<span class=\"trend down\">▼ meno</span>"),
-            _ => new MarkupString("<span class=\"trend same\">= pari</span>"),
+            > 0.01 => ("up", "▲ meglio"),
+            < -0.01 => ("down", "▼ meno"),
+            _ => ("same", "= pari"),
         };
     }
 
