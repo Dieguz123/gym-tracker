@@ -15,4 +15,7 @@ public class WorkoutSession
     public string? Notes { get; set; }
 
     public List<SetEntry> Sets { get; set; } = [];
+
+    /// <summary>Esercizi della scheda sostituiti solo per questa sessione.</summary>
+    public List<SessionSwap> Swaps { get; set; } = [];
 }

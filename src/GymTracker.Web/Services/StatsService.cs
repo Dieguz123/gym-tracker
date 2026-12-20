@@ -6,10 +6,6 @@ namespace GymTracker.Web.Services;
 
 public class StatsService(IDbContextFactory<GymTrackerDbContext> dbFactory)
 {
-    /// <summary>1RM stimato con la formula di Epley: peso × (1 + reps / 30).</summary>
-    public static double EstimateOneRepMax(double weightKg, int reps) =>
-        reps <= 1 ? weightKg : weightKg * (1 + reps / 30.0);
-
     /// <summary>Lunedì della settimana che contiene <paramref name="date"/>.</summary>
     public static DateTime StartOfWeek(DateTime date)
     {
@@ -36,7 +32,6 @@ public class StatsService(IDbContextFactory<GymTrackerDbContext> dbFactory)
                     g.Count(),
                     top.WeightKg,
                     top.Reps,
-                    g.Max(s => EstimateOneRepMax(s.WeightKg, s.Reps)),
                     g.Sum(s => s.WeightKg * s.Reps));
             })
             .OrderBy(x => x.Date)
@@ -44,8 +39,8 @@ public class StatsService(IDbContextFactory<GymTrackerDbContext> dbFactory)
     }
 
     /// <summary>
-    /// Per ogni esercizio con almeno una serie: sessioni, carico massimo, miglior 1RM stimato
-    /// e il miglior 1RM delle ultime <paramref name="recent"/> sessioni (per il mini-grafico).
+    /// Per ogni esercizio con almeno una serie: sessioni, peso più alto di sempre, quello dell'ultima volta
+    /// e il peso più alto di ognuna delle ultime <paramref name="recent"/> sessioni (per il mini-grafico).
     /// </summary>
     public async Task<Dictionary<int, ExerciseOverview>> GetExerciseOverviewAsync(int recent = 8)
     {
@@ -61,12 +56,12 @@ public class StatsService(IDbContextFactory<GymTrackerDbContext> dbFactory)
                 var perSession = g
                     .GroupBy(s => new { s.WorkoutSessionId, s.StartedAt })
                     .OrderBy(x => x.Key.StartedAt)
-                    .Select(x => x.Max(s => EstimateOneRepMax(s.WeightKg, s.Reps)))
+                    .Select(x => x.Max(s => s.WeightKg))
                     .ToList();
                 return new ExerciseOverview(
                     perSession.Count,
                     g.Max(s => s.WeightKg),
-                    perSession.Max(),
+                    perSession[^1],
                     perSession.TakeLast(recent).ToList());
             });
     }
@@ -93,12 +88,9 @@ public class StatsService(IDbContextFactory<GymTrackerDbContext> dbFactory)
             {
                 var heaviest = g.OrderByDescending(s => s.WeightKg).ThenByDescending(s => s.Reps)
                     .ThenBy(s => s.StartedAt).First();
-                var bestE1Rm = g.OrderByDescending(s => EstimateOneRepMax(s.WeightKg, s.Reps))
-                    .ThenBy(s => s.StartedAt).First();
                 return new PersonalRecord(
                     g.Key.ExerciseId, g.Key.Name, g.Key.MuscleGroup,
-                    heaviest.WeightKg, heaviest.Reps, heaviest.StartedAt,
-                    EstimateOneRepMax(bestE1Rm.WeightKg, bestE1Rm.Reps), bestE1Rm.StartedAt);
+                    heaviest.WeightKg, heaviest.Reps, heaviest.StartedAt);
             })
             .OrderBy(r => r.MuscleGroup).ThenBy(r => r.ExerciseName)
             .ToList();

@@ -16,13 +16,11 @@ public record SetValue(double WeightKg, int Reps);
 public record PreviousPerformance(DateTime Date, IReadOnlyList<SetValue> Sets);
 
 public record ExerciseSessionStat(
-    int SessionId, DateTime Date, int SetCount, double TopWeightKg, int RepsAtTopWeight,
-    double BestE1RmKg, double VolumeKg);
+    int SessionId, DateTime Date, int SetCount, double TopWeightKg, int RepsAtTopWeight, double VolumeKg);
 
 public record PersonalRecord(
     int ExerciseId, string ExerciseName, MuscleGroup MuscleGroup,
-    double HeaviestKg, int HeaviestReps, DateTime HeaviestDate,
-    double BestE1RmKg, DateTime BestE1RmDate);
+    double HeaviestKg, int HeaviestReps, DateTime HeaviestDate);
 
 public record WeeklySetsRow(MuscleGroup MuscleGroup, IReadOnlyList<int> SetsPerWeek);
 
@@ -33,5 +31,5 @@ public record TemplateOverview(
     int Id, string Name, int ExerciseCount, int TotalSets,
     IReadOnlyList<MuscleGroup> MuscleGroups, DateTime? LastUsed, int TimesUsed);
 
-/// <summary>Riassunto di un esercizio per la lista: sessioni, carico massimo, 1RM e andamento recente.</summary>
-public record ExerciseOverview(int SessionCount, double MaxKg, double BestE1RmKg, IReadOnlyList<double> RecentE1RmKg);
+/// <summary>Riassunto di un esercizio per la lista: sessioni, peso più alto, peso dell'ultima volta e andamento recente.</summary>
+public record ExerciseOverview(int SessionCount, double MaxKg, double LastKg, IReadOnlyList<double> RecentTopKg);

@@ -426,7 +426,9 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
     justify-content: center;
     gap: .2rem;
     min-height: 52px;
-    font-size: .66rem;
+    font-size: .62rem;
+    min-width: 0;
+    white-space: nowrap;
     font-weight: 600;
     color: #8c93a0;
 }
@@ -434,7 +436,7 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .app-nav .nav-pill {
     display: grid;
     place-items: center;
-    width: 44px;
+    width: 40px;
     height: 28px;
     border-radius: 14px;
     transition: background-color .15s;
@@ -754,8 +756,16 @@ a.cal-day:hover { outline: 2px solid var(--text-2); }
 .when-btn:hover, .when-btn[aria-expanded="true"] { color: var(--accent); }
 .when-card { margin-top: 1rem; }
 .when-hint { color: var(--muted); font-size: .85rem; margin: 0 0 .85rem; }
-.when-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .75rem; }
-.when-grid input[type="date"], .when-grid input[type="time"] { color-scheme: dark; }
+.when-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; }
+.when-grid > div { min-width: 0; }
+/* La durata, quando c'è, va su una riga sua. */
+.when-grid > div:nth-child(3) { grid-column: 1 / -1; }
+/* Safari iOS dà a data e ora una larghezza minima propria e centra il testo: senza questo escono dalla colonna. */
+.when-grid input[type="date"], .when-grid input[type="time"] {
+    color-scheme: dark; -webkit-appearance: none; appearance: none;
+    display: block; min-width: 0; max-width: 100%; text-align: left;
+}
+.when-grid input::-webkit-date-and-time-value { text-align: left; }
 .when-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 
 /* ---------- Creatina ---------- */
@@ -776,3 +786,14 @@ a.cal-day:hover { outline: 2px solid var(--text-2); }
 button.cal-day { border: 0; cursor: pointer; width: 100%; }
 .cal-day.no { background: var(--down-soft); color: var(--down); }
 .cal-day.sel { outline: 2px solid var(--text); outline-offset: 1px; }
+
+
+/* ---------- Sessione: sostituzione esercizio ---------- */
+.btn-text { background: transparent; color: var(--muted); font-weight: 600; }
+.btn-text:hover { color: var(--text); }
+.swap-btn { display: inline-flex; align-items: center; gap: .4rem; margin-top: .6rem; padding: 0; border: 0; background: none; color: var(--muted); font-size: .85rem; font-weight: 600; cursor: pointer; }
+.swap-btn:hover { color: var(--accent); }
+.ex-swapped { display: flex; align-items: center; gap: .35rem; margin-top: .45rem; font-size: .8rem; color: var(--accent); }
+.swap-panel { margin-top: .9rem; padding: .9rem; border-radius: 16px; background: var(--inset); border: 1px solid var(--border); }
+.swap-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .75rem; }
+.swap-panel .btn-text { margin-top: .35rem; }

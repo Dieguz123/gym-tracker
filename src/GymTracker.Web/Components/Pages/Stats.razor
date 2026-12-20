@@ -48,7 +48,7 @@
     </div>
 </section>
 
-<div class="section-head"><h2 class="section-label">Record personali</h2></div>
+<div class="section-head"><h2 class="section-label">Pesi più alti</h2></div>
 @if (records.Count == 0)
 {
     <div class="card-s empty">Nessun dato: registra qualche serie con un peso.</div>
@@ -61,16 +61,15 @@ else
             <a class="list-row" href="exercises/@r.ExerciseId">
                 <div class="grow">
                     <div class="title">@r.ExerciseName</div>
-                    <div class="meta">@r.HeaviestKg.ToString("0.##") kg × @r.HeaviestReps · @r.HeaviestDate.ToString("d MMM yy")</div>
+                    <div class="meta">@(r.HeaviestReps == 1 ? "1 ripetizione" : $"{r.HeaviestReps} ripetizioni") · @r.HeaviestDate.ToString("d MMM yy")</div>
                 </div>
                 <div class="rm-block">
-                    <div class="v">@r.BestE1RmKg.ToString("0")</div>
-                    <div class="l">1RM ST.</div>
+                    <div class="v">@r.HeaviestKg.ToString("0.#")</div>
+                    <div class="l">kg</div>
                 </div>
             </a>
         }
     </div>
-    <p class="small mt-2" style="color:var(--faint)">1RM stimato con Epley: peso × (1 + reps/30).</p>
 }
 
 @code {
@@ -81,8 +80,8 @@ else
     protected override async Task OnInitializedAsync()
     {
         weekly = await StatsService.GetWeeklySetsAsync(Weeks, Clock.GetLocalNow().DateTime);
-        // I record più pesanti in cima: sono quelli che si guardano.
-        records = (await StatsService.GetPersonalRecordsAsync()).OrderByDescending(r => r.BestE1RmKg).ToList();
+        // Per gruppo muscolare, così i pesi si confrontano tra esercizi simili.
+        records = await StatsService.GetPersonalRecordsAsync();
     }
 
     // Una sola tinta, dal tenue al pieno: più serie = più intenso (sequenziale, non semaforo).

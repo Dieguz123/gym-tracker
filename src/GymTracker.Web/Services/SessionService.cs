@@ -43,6 +43,7 @@ public class SessionService(IDbContextFactory<GymTrackerDbContext> dbFactory, Ti
         await using var db = await dbFactory.CreateDbContextAsync();
         return await db.WorkoutSessions.AsNoTracking()
             .Include(s => s.Sets.OrderBy(x => x.Id)).ThenInclude(x => x.Exercise)
+            .Include(s => s.Swaps).ThenInclude(x => x.Exercise)
             .Include(s => s.WorkoutTemplate).ThenInclude(t => t!.Exercises.OrderBy(x => x.Position))
             .ThenInclude(x => x.Exercise)
             .AsSplitQuery()
@@ -91,6 +92,53 @@ public class SessionService(IDbContextFactory<GymTrackerDbContext> dbFactory, Ti
         await using var db = await dbFactory.CreateDbContextAsync();
         await db.WorkoutSessions.Where(s => s.Id == sessionId)
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.EndedAt, (DateTime?)null));
+    }
+
+    /// <summary>
+    /// Sostituisce l'esercizio di una riga della scheda con un altro (es. macchina occupata).
+    /// Solo per questa sessione, oppure anche nella scheda (<paramref name="alsoInTemplate"/>), così vale dalle prossime volte.
+    /// Si può fare solo finché su quella riga non ci sono serie, e non con un esercizio già presente.
+    /// </summary>
+    public async Task<bool> SwapAsync(int sessionId, int templateExerciseId, int exerciseId, bool alsoInTemplate)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var session = await db.WorkoutSessions
+            .Include(s => s.Swaps)
+            .Include(s => s.WorkoutTemplate).ThenInclude(t => t!.Exercises)
+            .FirstOrDefaultAsync(s => s.Id == sessionId);
+        var row = session?.WorkoutTemplate?.Exercises.FirstOrDefault(x => x.Id == templateExerciseId);
+        if (session is null || row is null || !await db.Exercises.AnyAsync(e => e.Id == exerciseId))
+            return false;
+
+        var swap = session.Swaps.FirstOrDefault(x => x.TemplateExerciseId == templateExerciseId);
+        var current = swap?.ExerciseId ?? row.ExerciseId;
+        var setIds = await db.SetEntries.Where(s => s.WorkoutSessionId == sessionId).Select(s => s.ExerciseId).ToListAsync();
+        if (setIds.Contains(current))
+            return false;
+
+        // Già in uso: in un'altra riga della scheda (com'è o sostituita) o tra le serie di oggi.
+        var inUse = session.WorkoutTemplate!.Exercises.Where(x => x.Id != templateExerciseId)
+            .Select(x => session.Swaps.FirstOrDefault(s => s.TemplateExerciseId == x.Id)?.ExerciseId ?? x.ExerciseId)
+            .Concat(setIds);
+        if (inUse.Contains(exerciseId))
+            return false;
+
+        if (alsoInTemplate)
+        {
+            row.ExerciseId = exerciseId;
+            if (swap is not null) db.SessionSwaps.Remove(swap);
+        }
+        else if (exerciseId == row.ExerciseId)
+        {
+            if (swap is not null) db.SessionSwaps.Remove(swap); // tornato all'originale
+        }
+        else if (swap is not null)
+            swap.ExerciseId = exerciseId;
+        else
+            db.SessionSwaps.Add(new SessionSwap { WorkoutSessionId = sessionId, TemplateExerciseId = templateExerciseId, ExerciseId = exerciseId });
+
+        await db.SaveChangesAsync();
+        return true;
     }
 
     /// <summary>

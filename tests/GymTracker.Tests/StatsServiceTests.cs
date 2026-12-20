@@ -22,13 +22,6 @@ public class StatsServiceTests : IDisposable
     public void Dispose() => _db.Dispose();
 
     [Theory]
-    [InlineData(100, 1, 100)]
-    [InlineData(100, 10, 133.333)]
-    [InlineData(60, 5, 70)]
-    public void EstimateOneRepMax_uses_Epley(double weight, int reps, double expected) =>
-        Assert.Equal(expected, StatsService.EstimateOneRepMax(weight, reps), 3);
-
-    [Theory]
     [InlineData("2026-12-14", "2026-12-14")] // lunedì
     [InlineData("2026-12-17", "2026-12-14")] // giovedì
     [InlineData("2026-12-20", "2026-12-14")] // domenica
@@ -50,17 +43,16 @@ public class StatsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task PersonalRecords_pick_heaviest_set_and_best_estimated_max()
+    public async Task PersonalRecords_pick_the_heaviest_set()
     {
         await LogSession(new DateTime(2026, 12, 1), (Bench, 100, 1));
-        await LogSession(new DateTime(2026, 12, 8), (Bench, 90, 8)); // 1RM stimato 114
+        await LogSession(new DateTime(2026, 12, 8), (Bench, 90, 8));
 
         var pr = Assert.Single(await _stats.GetPersonalRecordsAsync());
 
         Assert.Equal(100, pr.HeaviestKg);
+        Assert.Equal(1, pr.HeaviestReps);
         Assert.Equal(new DateTime(2026, 12, 1), pr.HeaviestDate);
-        Assert.Equal(114, pr.BestE1RmKg, 3);
-        Assert.Equal(new DateTime(2026, 12, 8), pr.BestE1RmDate);
     }
 
     [Fact]
@@ -96,8 +88,8 @@ public class StatsServiceTests : IDisposable
     [Fact]
     public async Task ExerciseOverview_summarizes_sessions_max_and_recent_trend()
     {
-        await LogSession(new DateTime(2026, 12, 1), (Bench, 80, 5), (Bench, 70, 10)); // migliore: 70×10 = 93,3
-        await LogSession(new DateTime(2026, 12, 8), (Bench, 85, 3));                  // 93,5
+        await LogSession(new DateTime(2026, 12, 1), (Bench, 80, 5), (Bench, 70, 10)); // più alto: 80
+        await LogSession(new DateTime(2026, 12, 8), (Bench, 85, 3));
         await LogSession(new DateTime(2026, 12, 15), (Squat, 100, 5));
 
         var overview = await _stats.GetExerciseOverviewAsync(recent: 8);
@@ -105,8 +97,8 @@ public class StatsServiceTests : IDisposable
         var bench = overview[Bench];
         Assert.Equal(2, bench.SessionCount);
         Assert.Equal(85, bench.MaxKg);
-        Assert.Equal(93.5, bench.BestE1RmKg, 3);
-        Assert.Equal([93.333, 93.5], bench.RecentE1RmKg.Select(v => Math.Round(v, 3)));
+        Assert.Equal(85, bench.LastKg);
+        Assert.Equal([80, 85], bench.RecentTopKg);
         Assert.Equal(1, overview[Squat].SessionCount);
     }
 

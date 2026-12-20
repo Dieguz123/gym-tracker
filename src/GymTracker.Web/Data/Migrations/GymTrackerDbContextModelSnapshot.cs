@@ -249,6 +249,33 @@ namespace GymTracker.Web.Data.Migrations
                     b.ToTable("KneeNotes");
                 });
 
+            modelBuilder.Entity("GymTracker.Web.Data.Entities.SessionSwap", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ExerciseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TemplateExerciseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("WorkoutSessionId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExerciseId");
+
+                    b.HasIndex("TemplateExerciseId");
+
+                    b.HasIndex("WorkoutSessionId", "TemplateExerciseId")
+                        .IsUnique();
+
+                    b.ToTable("SessionSwaps");
+                });
+
             modelBuilder.Entity("GymTracker.Web.Data.Entities.SetEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -359,6 +386,33 @@ namespace GymTracker.Web.Data.Migrations
                     b.ToTable("WorkoutTemplates");
                 });
 
+            modelBuilder.Entity("GymTracker.Web.Data.Entities.SessionSwap", b =>
+                {
+                    b.HasOne("GymTracker.Web.Data.Entities.Exercise", "Exercise")
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymTracker.Web.Data.Entities.TemplateExercise", "TemplateExercise")
+                        .WithMany()
+                        .HasForeignKey("TemplateExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTracker.Web.Data.Entities.WorkoutSession", "WorkoutSession")
+                        .WithMany("Swaps")
+                        .HasForeignKey("WorkoutSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Exercise");
+
+                    b.Navigation("TemplateExercise");
+
+                    b.Navigation("WorkoutSession");
+                });
+
             modelBuilder.Entity("GymTracker.Web.Data.Entities.SetEntry", b =>
                 {
                     b.HasOne("GymTracker.Web.Data.Entities.Exercise", "Exercise")
@@ -410,6 +464,8 @@ namespace GymTracker.Web.Data.Migrations
             modelBuilder.Entity("GymTracker.Web.Data.Entities.WorkoutSession", b =>
                 {
                     b.Navigation("Sets");
+
+                    b.Navigation("Swaps");
                 });
 
             modelBuilder.Entity("GymTracker.Web.Data.Entities.WorkoutTemplate", b =>

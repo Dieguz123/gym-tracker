@@ -32,12 +32,12 @@
 
 <div class="grid-3 mt-4">
     <div class="stat-tile accent">
-        <div class="label">1RM st.</div>
-        <div class="value">@best.BestE1RmKg.ToString("0")<span class="unit">kg</span></div>
-        <div class="foot">@E1RmDelta()</div>
+        <div class="label">Ultima volta</div>
+        <div class="value">@last.TopWeightKg.ToString("0.#")<span class="unit">kg</span></div>
+        <div class="foot">× @last.RepsAtTopWeight · @WeightDelta()</div>
     </div>
     <div class="stat-tile">
-        <div class="label">Max</div>
+        <div class="label">Più pesante</div>
         <div class="value">@heaviest.TopWeightKg.ToString("0.#")<span class="unit">kg</span></div>
         <div class="foot">× @heaviest.RepsAtTopWeight · @heaviest.Date.ToString("d MMM")</div>
     </div>
@@ -72,16 +72,16 @@
 
 <div class="section-head">
     <h2 class="section-label">Sessioni</h2>
-    <span class="aside">top set · 1RM · volume</span>
+    <span class="aside">peso più alto · serie · volume</span>
 </div>
 <div class="list">
     @foreach (var h in Enumerable.Reverse(history))
     {
-        var isBest = h == best;
+        var isBest = h == heaviest;
         <a class="list-row" href="session/@h.SessionId">
             <span class="text-muted small" style="width:56px">@h.Date.ToString("d MMM")</span>
-            <span class="grow big-num" style="font-size:1.3rem">@h.TopWeightKg.ToString("0.##") × @h.RepsAtTopWeight</span>
-            <span class="pill @(isBest ? "accent" : "")" style="min-width:52px;justify-content:center">@h.BestE1RmKg.ToString("0.0")</span>
+            <span class="grow big-num @(isBest ? "text-accent" : "")" style="font-size:1.3rem">@h.TopWeightKg.ToString("0.##") × @h.RepsAtTopWeight</span>
+            <span class="pill" style="min-width:52px;justify-content:center">@h.SetCount serie</span>
             <span class="text-muted small text-end" style="width:64px">@h.VolumeKg.ToString("N0") kg</span>
         </a>
     }
@@ -94,7 +94,7 @@
 
     private Exercise? exercise;
     private List<ExerciseSessionStat>? history;
-    private ExerciseSessionStat best = null!;
+    private ExerciseSessionStat last = null!;
     private ExerciseSessionStat heaviest = null!;
     private List<ChartSeries> series = [];
     private int rangeDays = 90;
@@ -108,7 +108,7 @@
 
         if (history is { Count: > 0 })
         {
-            best = history.MaxBy(h => h.BestE1RmKg)!;
+            last = history[^1];
             heaviest = history.OrderByDescending(h => h.TopWeightKg).ThenByDescending(h => h.RepsAtTopWeight).First();
             BuildSeries();
         }
@@ -126,19 +126,20 @@
         var points = history!.Where(h => h.Date >= from).ToList();
         series =
         [
-            new("Top set", "--series-1", points.Select(h => new ChartPoint(h.Date, h.TopWeightKg)).ToList(), Area: true),
-            new("1RM stimato", "--series-2", points.Select(h => new ChartPoint(h.Date, Math.Round(h.BestE1RmKg, 1))).ToList(), Dashed: true),
+            new("Peso più alto", "--series-1", points.Select(h => new ChartPoint(h.Date, h.TopWeightKg)).ToList(), Area: true),
         ];
     }
 
-    /// <summary>Miglioramento del 1RM rispetto a tre mesi fa (o alla prima sessione, se più recente).</summary>
-    private string E1RmDelta()
+    /// <summary>Quanti kg in più dell'ultima volta rispetto a tre mesi fa (o alla prima sessione, se più recente).</summary>
+    private string WeightDelta()
     {
         var cutoff = Clock.GetLocalNow().DateTime.AddDays(-90);
         var baseline = history!.LastOrDefault(h => h.Date <= cutoff) ?? history![0];
-        var delta = best.BestE1RmKg - baseline.BestE1RmKg;
-        if (delta < 0.5) return history!.Count == 1 ? "primo dato" : "stabile";
+        var delta = last.TopWeightKg - baseline.TopWeightKg;
+        if (history!.Count == 1) return last.Date.ToString("d MMM");
+        if (Math.Abs(delta) < 0.25) return "stabile";
+        if (delta < 0) return $"▼ {delta:0.#} kg";
         var span = baseline.Date <= cutoff ? "in 3 mesi" : "dall'inizio";
-        return $"▲ +{delta:0} {span}";
+        return $"▲ +{delta:0.#} kg {span}";
     }
 }

@@ -134,6 +134,44 @@
                 <span class="pill">@label</span>
             }
         </div>
+        @if (block.Replaces is not null)
+        {
+            <div class="ex-swapped"><Icon Name="swap" Size="14" Stroke="2.2" /> Al posto di @block.Replaces, solo oggi</div>
+        }
+        @if (block.Target is { } row && block.Sets.Count == 0)
+        {
+            @if (swapRowId == row.Id)
+            {
+                <div class="swap-panel">
+                    <label class="field-label" for="swap-ex">Sostituisci con</label>
+                    <select id="swap-ex" class="input-x" @bind="swapExerciseId">
+                        <option value="0">Scegli esercizio…</option>
+                        @foreach (var group in available.GroupBy(e => e.MuscleGroup))
+                        {
+                            <optgroup label="@group.Key">
+                                @foreach (var e in group)
+                                {
+                                    <option value="@e.Id">@e.Name</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                    <div class="swap-actions">
+                        <button type="button" class="btn-x btn-lime sm" disabled="@(swapExerciseId == 0 || busy)" @onclick="() => Swap(row, false)">Solo oggi</button>
+                        <button type="button" class="btn-x btn-outline sm" disabled="@(swapExerciseId == 0 || busy)" @onclick="() => Swap(row, true)">Anche nella scheda</button>
+                    </div>
+                    <button type="button" class="btn-x btn-text sm w-100" @onclick="() => swapRowId = null">Annulla</button>
+                    @if (swapError is not null)
+                    {
+                        <div class="validation-message">@swapError</div>
+                    }
+                </div>
+            }
+            else
+            {
+                <button type="button" class="swap-btn" @onclick="() => OpenSwap(row)"><Icon Name="swap" Size="15" Stroke="2.2" /> Sostituisci esercizio</button>
+            }
+        }
         <div class="ex-prev">
             @if (block.Previous is { } prev)
             {
@@ -265,6 +303,8 @@
         public double? WeightInput { get; set; }
         public int? RepsInput { get; set; }
         public string? Error { get; set; }
+        /// <summary>Nome dell'esercizio della scheda che questo sostituisce oggi, se è un cambio.</summary>
+        public string? Replaces { get; init; }
         public bool Met => Target is { } t && Sets.Count >= t.TargetSets;
     }
 
@@ -283,7 +323,11 @@
         // Prima gli esercizi della scheda, nell'ordine previsto; poi quelli aggiunti al volo.
         blocks = [];
         foreach (var te in session.WorkoutTemplate?.Exercises ?? [])
-            blocks.Add(new Block(te.Exercise!, te));
+        {
+            // Sostituito solo per oggi? Allora l'esercizio è quello scelto, con l'obiettivo della riga.
+            var swap = session.Swaps.FirstOrDefault(s => s.TemplateExerciseId == te.Id);
+            blocks.Add(new Block(swap?.Exercise ?? te.Exercise!, te) { Replaces = swap is null ? null : te.Exercise!.Name });
+        }
         foreach (var set in session.Sets)
         {
             var block = blocks.FirstOrDefault(b => b.Exercise.Id == set.ExerciseId);
@@ -363,6 +407,39 @@
     {
         await Sessions.DeleteSetAsync(set.Id);
         block.Sets.Remove(set);
+    }
+
+    // ---- Sostituzione di un esercizio della scheda (es. macchina occupata) ----
+    private int? swapRowId;
+    private int swapExerciseId;
+    private string? swapError;
+
+    private void OpenSwap(TemplateExercise row)
+    {
+        swapRowId = row.Id;
+        swapExerciseId = 0;
+        swapError = null;
+    }
+
+    private async Task Swap(TemplateExercise row, bool alsoInTemplate)
+    {
+        busy = true;
+        try
+        {
+            if (!await Sessions.SwapAsync(session!.Id, row.Id, swapExerciseId, alsoInTemplate))
+            {
+                swapError = "Non si può: esercizio già presente, o serie già registrate.";
+                return;
+            }
+            var newId = swapExerciseId;
+            swapRowId = null;
+            await OnParametersSetAsync();
+            openId = newId;
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private async Task AddExercise()
@@ -478,12 +555,12 @@
         if (block.Previous?.Sets.ElementAtOrDefault(index) is not { } before)
             return null;
         var now = block.Sets[index];
-        var delta = StatsService.EstimateOneRepMax(now.WeightKg, now.Reps)
-                    - StatsService.EstimateOneRepMax(before.WeightKg, before.Reps);
-        return delta switch
+        // Prima conta il peso; a parità di peso, le ripetizioni.
+        var cmp = now.WeightKg != before.WeightKg ? now.WeightKg.CompareTo(before.WeightKg) : now.Reps.CompareTo(before.Reps);
+        return cmp switch
         {
-            > 0.01 => ("up", "▲ meglio"),
-            < -0.01 => ("down", "▼ meno"),
+            > 0 => ("up", "▲ meglio"),
+            < 0 => ("down", "▼ meno"),
             _ => ("same", "= pari"),
         };
     }

@@ -1,3 +1,4 @@
+using GymTracker.Web.Data.Entities;
 using GymTracker.Web.Services;
 
 namespace GymTracker.Tests;
@@ -9,6 +10,9 @@ public class SessionServiceTests : IDisposable
     private readonly SessionService _sessions;
 
     private const int Bench = 1;
+    private const int Incline = 2; // Panca inclinata manubri (seed)
+    private const int Squat = 14;
+    private const int LegPress = 15;
 
     public SessionServiceTests() => _sessions = new SessionService(_db, _clock);
 
@@ -31,6 +35,63 @@ public class SessionServiceTests : IDisposable
 
         // Ora fa parte della storia di ieri: non è più la sessione in corso.
         Assert.Null(await _sessions.GetActiveAsync());
+    }
+
+    /// <summary>Scheda con panca e squat, e una sessione avviata da lì.</summary>
+    private async Task<(int TemplateId, int SessionId, int BenchRow)> StartFromTemplate()
+    {
+        var templates = new TemplateService(_db);
+        var templateId = await templates.CreateAsync("Push");
+        var t = (await templates.GetAsync(templateId))!;
+        t.Exercises.Add(new TemplateExercise { ExerciseId = Bench, TargetSets = 4 });
+        t.Exercises.Add(new TemplateExercise { ExerciseId = Squat, TargetSets = 3 });
+        await templates.SaveAsync(t);
+        var benchRow = (await templates.GetAsync(templateId))!.Exercises.Single(x => x.ExerciseId == Bench).Id;
+        return (templateId, await _sessions.StartAsync(templateId), benchRow);
+    }
+
+    [Fact]
+    public async Task Swap_for_today_only_changes_the_session_not_the_template()
+    {
+        var (templateId, sessionId, benchRow) = await StartFromTemplate();
+
+        Assert.True(await _sessions.SwapAsync(sessionId, benchRow, Incline, alsoInTemplate: false));
+
+        var swap = Assert.Single((await _sessions.GetAsync(sessionId))!.Swaps);
+        Assert.Equal((benchRow, Incline), (swap.TemplateExerciseId, swap.ExerciseId));
+        var template = (await new TemplateService(_db).GetAsync(templateId))!;
+        Assert.Contains(template.Exercises, x => x.ExerciseId == Bench);
+
+        // Tornare all'esercizio originale toglie la sostituzione.
+        Assert.True(await _sessions.SwapAsync(sessionId, benchRow, Bench, alsoInTemplate: false));
+        Assert.Empty((await _sessions.GetAsync(sessionId))!.Swaps);
+    }
+
+    [Fact]
+    public async Task Swap_also_in_template_updates_the_template_row()
+    {
+        var (templateId, sessionId, benchRow) = await StartFromTemplate();
+
+        Assert.True(await _sessions.SwapAsync(sessionId, benchRow, Incline, alsoInTemplate: true));
+
+        var row = (await new TemplateService(_db).GetAsync(templateId))!.Exercises.Single(x => x.Id == benchRow);
+        Assert.Equal(Incline, row.ExerciseId);
+        Assert.Equal(4, row.TargetSets); // l'obiettivo resta quello della riga
+        Assert.Empty((await _sessions.GetAsync(sessionId))!.Swaps);
+    }
+
+    [Fact]
+    public async Task Swap_is_refused_after_logging_sets_or_with_an_exercise_already_in_use()
+    {
+        var (_, sessionId, benchRow) = await StartFromTemplate();
+
+        Assert.False(await _sessions.SwapAsync(sessionId, benchRow, Squat, alsoInTemplate: false)); // già nella scheda
+
+        await _sessions.AddSetAsync(sessionId, LegPress, 120, 10);
+        Assert.False(await _sessions.SwapAsync(sessionId, benchRow, LegPress, alsoInTemplate: false)); // già fatto oggi
+
+        await _sessions.AddSetAsync(sessionId, Bench, 80, 8);
+        Assert.False(await _sessions.SwapAsync(sessionId, benchRow, Incline, alsoInTemplate: false)); // panca già iniziata
     }
 
     [Fact]

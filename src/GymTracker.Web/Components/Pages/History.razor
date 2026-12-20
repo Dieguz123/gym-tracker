@@ -20,8 +20,8 @@
 
 <div class="grid-3 mt-4">
     <div class="stat-tile"><div class="label">Sessioni</div><div class="value">@sessions.Count</div></div>
-    <div class="stat-tile"><div class="label">Serie</div><div class="value">@sessions.Sum(s => s.SetCount)</div></div>
-    <div class="stat-tile"><div class="label">Volume</div><div class="value">@SessionList.FormatTonnes(sessions.Sum(s => s.VolumeKg))<span class="unit">t</span></div></div>
+    <div class="stat-tile"><div class="label">Questo mese</div><div class="value">@sessions.Count(s => s.StartedAt >= ThisMonth)</div></div>
+    <div class="stat-tile"><div class="label">A settimana</div><div class="value">@PerWeek().ToString("0.#")</div><div class="foot">in media</div></div>
 </div>
 
 <section class="card-s mt-2">
@@ -55,7 +55,7 @@
             }
         }
     </div>
-    <div class="legend">meno <i style="background:rgba(212,255,58,.25)"></i><i style="background:rgba(212,255,58,.55)"></i><i style="background:var(--accent)"></i> volume</div>
+    <div class="legend"><i style="background:var(--accent)"></i> allenamento</div>
 </section>
 
 @foreach (var week in MonthSessions().GroupBy(s => StatsService.StartOfWeek(s.StartedAt)))
@@ -71,7 +71,6 @@
 @code {
     private List<SessionSummary>? sessions;
     private Dictionary<DateTime, List<SessionSummary>> byDay = [];
-    private double t1, t2;
     private DateTime month;
 
     private DateTime Today => Clock.GetLocalNow().DateTime.Date;
@@ -83,14 +82,13 @@
         sessions = await Sessions.GetRecentAsync();
         month = ThisMonth;
         byDay = sessions.GroupBy(s => s.StartedAt.Date).ToDictionary(g => g.Key, g => g.ToList());
+    }
 
-        // Soglie di intensità: terzili del volume giornaliero.
-        var volumes = byDay.Values.Select(v => v.Sum(s => s.VolumeKg)).Order().ToList();
-        if (volumes.Count > 0)
-        {
-            t1 = volumes[volumes.Count / 3];
-            t2 = volumes[volumes.Count * 2 / 3];
-        }
+    /// <summary>Allenamenti a settimana in media, dalla settimana del primo allenamento a oggi.</summary>
+    private double PerWeek()
+    {
+        var weeks = (StatsService.StartOfWeek(Today) - StatsService.StartOfWeek(sessions![^1].StartedAt)).Days / 7 + 1;
+        return (double)sessions.Count / weeks;
     }
 
     private void Shift(int months) => month = month.AddMonths(months);
@@ -101,18 +99,14 @@
     private string MonthLine()
     {
         var list = MonthSessions().ToList();
-        var n = list.Count == 1 ? "1 allenamento" : $"{list.Count} allenamenti";
-        return list.Count == 0 ? n : $"{n} · {SessionList.FormatTonnes(list.Sum(s => s.VolumeKg))} t";
+        return list.Count == 1 ? "1 allenamento" : $"{list.Count} allenamenti";
     }
 
     private string DayClass(DateTime date)
     {
         var css = date == Today ? "today" : date > Today ? "future" : "";
-        if (byDay.TryGetValue(date, out var list))
-        {
-            var v = list.Sum(s => s.VolumeKg);
-            css += v >= t2 && t2 > 0 ? " l3" : v >= t1 && t1 > 0 ? " l2" : " l1";
-        }
+        if (byDay.ContainsKey(date))
+            css += " l3";
         return css;
     }
 

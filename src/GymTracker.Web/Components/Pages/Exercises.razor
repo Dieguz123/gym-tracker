@@ -107,10 +107,10 @@
                     </span>
                     @if (o is not null)
                     {
-                        <Sparkline Values="o.RecentE1RmKg" />
-                        <span class="rm-block" style="width:48px">
-                            <span class="v d-block text-white" style="font-size:1.4rem">@o.BestE1RmKg.ToString("0")</span>
-                            <span class="l d-block">1RM</span>
+                        <Sparkline Values="o.RecentTopKg" />
+                        <span class="rm-block" style="width:62px">
+                            <span class="v d-block text-white" style="font-size:1.4rem">@o.LastKg.ToString("0.#")</span>
+                            <span class="l d-block">kg ultima</span>
                         </span>
                     }
                 </a>

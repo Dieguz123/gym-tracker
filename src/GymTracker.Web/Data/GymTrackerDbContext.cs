@@ -16,6 +16,7 @@ public class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> options) 
     public DbSet<SetEntry> SetEntries => Set<SetEntry>();
     public DbSet<KneeNote> KneeNotes => Set<KneeNote>();
     public DbSet<CreatineDay> CreatineDays => Set<CreatineDay>();
+    public DbSet<SessionSwap> SessionSwaps => Set<SessionSwap>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -81,5 +82,18 @@ public class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> options) 
         });
 
         modelBuilder.Entity<CreatineDay>(e => e.HasKey(x => x.Date));
+
+        modelBuilder.Entity<SessionSwap>(e =>
+        {
+            // Una sola sostituzione per riga di scheda in ogni sessione.
+            e.HasIndex(x => new { x.WorkoutSessionId, x.TemplateExerciseId }).IsUnique();
+            e.HasOne(x => x.WorkoutSession).WithMany(x => x.Swaps)
+                .HasForeignKey(x => x.WorkoutSessionId).OnDelete(DeleteBehavior.Cascade);
+            // Se la riga sparisce dalla scheda, la sostituzione non ha più senso.
+            e.HasOne(x => x.TemplateExercise).WithMany()
+                .HasForeignKey(x => x.TemplateExerciseId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Exercise).WithMany()
+                .HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
+        });
     }
 }
