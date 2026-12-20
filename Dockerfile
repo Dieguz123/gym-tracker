@@ -2,12 +2,10 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Prima solo i file di progetto: il restore resta in cache finché le dipendenze non cambiano.
-COPY src/GymTracker.Web/GymTracker.Web.csproj src/GymTracker.Web/
-RUN dotnet restore src/GymTracker.Web/GymTracker.Web.csproj
-
+# Il restore va fatto con tutto il sorgente: l'SDK aggiunge da solo il pacchetto con blazor.web.js
+# solo se vede i componenti .razor. Restorando il solo .csproj quello script mancava, e l'app non era interattiva.
 COPY src/GymTracker.Web src/GymTracker.Web
-RUN dotnet publish src/GymTracker.Web/GymTracker.Web.csproj -c Release -o /app --no-restore
+RUN dotnet publish src/GymTracker.Web/GymTracker.Web.csproj -c Release -o /app
 
 # Stage 2: runtime
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
