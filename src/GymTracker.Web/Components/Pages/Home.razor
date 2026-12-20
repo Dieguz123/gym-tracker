@@ -1,7 +1,106 @@
-﻿@page "/"
+@page "/"
+@inject SessionService Sessions
+@inject TemplateService Templates
+@inject NavigationManager Nav
+@inject TimeProvider Clock
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Oggi · Gym Tracker</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1 class="page-title">@Greeting()</h1>
+<div class="page-sub">@Clock.GetLocalNow().DateTime.ToString("dddd d MMMM")</div>
 
-Welcome to your new app.
+@if (templates is null)
+{
+    <p class="text-muted">Caricamento…</p>
+    return;
+}
+
+@if (active is not null)
+{
+    <a class="hero-live mb-2" href="session/@active.Id">
+        <div class="grow flex-grow-1">
+            <span class="pill live mb-1">● In corso</span>
+            <div class="fw-bold fs-5">@(active.TemplateName ?? "Sessione libera")</div>
+            <div class="text-muted small">dalle @active.StartedAt.ToString("HH:mm") · @active.SetCount serie</div>
+        </div>
+        <span class="btn btn-primary">Continua</span>
+    </a>
+}
+
+<div class="section-title">Inizia</div>
+<div class="d-grid gap-2">
+    @foreach (var t in templates)
+    {
+        <button class="start-card" disabled="@starting" @onclick="() => Start(t.Id)">
+            <span class="play"><Icon Name="play" Size="16" /></span>
+            <span class="flex-grow-1">
+                <span class="name d-block">@t.Name</span>
+                <span class="meta">@t.ExerciseCount esercizi</span>
+            </span>
+        </button>
+    }
+    <button class="start-card" disabled="@starting" @onclick="() => Start(null)">
+        <span class="play ghost"><Icon Name="plus" Size="18" /></span>
+        <span class="flex-grow-1">
+            <span class="name d-block">Sessione libera</span>
+            <span class="meta">Scegli gli esercizi mentre ti alleni</span>
+        </span>
+    </button>
+    @if (templates.Count == 0)
+    {
+        <p class="text-muted small mb-0">Suggerimento: <a href="templates">crea una scheda</a> per partire più veloce.</p>
+    }
+</div>
+
+<div class="section-title d-flex justify-content-between">
+    <span>Ultime sessioni</span>
+    @if (recent!.Count > 0)
+    {
+        <a href="history" class="text-muted text-none" style="letter-spacing:0;text-transform:none">Tutte</a>
+    }
+</div>
+@if (recent.Count == 0)
+{
+    <div class="tile text-muted small">Ancora nessun allenamento. Il primo è il più difficile.</div>
+}
+else
+{
+    <SessionList Items="recent" />
+}
+
+<a class="start-card mt-4" href="knee">
+    <span class="play ghost"><Icon Name="knee" Size="18" /></span>
+    <span class="flex-grow-1">
+        <span class="name d-block">Ginocchio</span>
+        <span class="meta">Annota un cedimento o un fastidio</span>
+    </span>
+    <Icon Name="chevron" Class="text-muted" />
+</a>
+
+@code {
+    private List<TemplateSummary>? templates;
+    private List<SessionSummary>? recent;
+    private SessionSummary? active;
+    private bool starting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        templates = await Templates.GetAllAsync();
+        recent = await Sessions.GetRecentAsync(5);
+        active = await Sessions.GetActiveAsync();
+    }
+
+    private string Greeting() => Clock.GetLocalNow().Hour switch
+    {
+        < 12 => "Buongiorno",
+        < 18 => "Buon pomeriggio",
+        _ => "Buonasera",
+    };
+
+    private async Task Start(int? templateId)
+    {
+        starting = true;
+        var id = await Sessions.StartAsync(templateId);
+        Nav.NavigateTo($"session/{id}");
+    }
+}

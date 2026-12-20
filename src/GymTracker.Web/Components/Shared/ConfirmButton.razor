@@ -1,0 +1,29 @@
+@* Bottone a due tocchi per azioni distruttive: niente dialog JS, che su Blazor Server bloccano la pagina. *@
+
+@if (armed)
+{
+    <span class="d-inline-flex gap-1">
+        <button type="button" class="btn btn-danger @SizeClass" @onclick="Confirm">@ConfirmText</button>
+        <button type="button" class="btn btn-outline-secondary @SizeClass" @onclick="() => armed = false">Annulla</button>
+    </span>
+}
+else
+{
+    <button type="button" class="btn @ButtonClass @SizeClass" @onclick="() => armed = true">@ChildContent</button>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string ButtonClass { get; set; } = "btn-outline-danger";
+    [Parameter] public string SizeClass { get; set; } = "";
+    [Parameter] public string ConfirmText { get; set; } = "Conferma";
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    private bool armed;
+
+    private async Task Confirm()
+    {
+        armed = false;
+        await OnConfirm.InvokeAsync();
+    }
+}

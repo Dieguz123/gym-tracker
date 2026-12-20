@@ -1,0 +1,148 @@
+@page "/templates/{Id:int}"
+@inject TemplateService TemplateService
+@inject ExerciseService ExerciseService
+@inject SessionService Sessions
+@inject NavigationManager Nav
+
+<PageTitle>@(template?.Name ?? "Scheda") · Gym Tracker</PageTitle>
+
+@if (loaded && template is null)
+{
+    <p>Scheda non trovata. <a href="templates">Torna alle schede</a></p>
+    return;
+}
+@if (template is null)
+{
+    <p class="text-muted">Caricamento…</p>
+    return;
+}
+
+<a href="templates" class="back-link"><Icon Name="back" Size="16" />Schede</a>
+
+<EditForm Model="template" OnValidSubmit="Save" FormName="template">
+    <DataAnnotationsValidator />
+
+    <div class="mb-2">
+        <InputText class="form-control form-control-lg fw-bold" placeholder="Nome scheda" @bind-Value="template.Name" />
+        <ValidationMessage For="() => template.Name" />
+    </div>
+    <InputTextArea class="form-control" rows="2" placeholder="Note sulla scheda" @bind-Value="template.Notes" />
+
+    <div class="section-title">Esercizi</div>
+    @if (template.Exercises.Count == 0)
+    {
+        <div class="tile text-muted small mb-2">Nessun esercizio: aggiungili qui sotto.</div>
+    }
+    @for (var i = 0; i < template.Exercises.Count; i++)
+    {
+        var index = i;
+        var row = template.Exercises[i];
+        <div class="ex-card">
+            <div class="d-flex align-items-center gap-1 mb-2">
+                <span class="idx-badge me-1">@(index + 1)</span>
+                <strong class="flex-grow-1 text-truncate">@row.Exercise?.Name</strong>
+                <button type="button" class="btn-icon" disabled="@(index == 0)" @onclick="() => Move(index, -1)" aria-label="Sposta su"><Icon Name="up" Size="18" /></button>
+                <button type="button" class="btn-icon" disabled="@(index == template.Exercises.Count - 1)" @onclick="() => Move(index, 1)" aria-label="Sposta giù"><Icon Name="down" Size="18" /></button>
+                <button type="button" class="btn-icon danger" @onclick="() => template.Exercises.RemoveAt(index)" aria-label="Rimuovi"><Icon Name="x" Size="18" /></button>
+            </div>
+            <div class="d-flex gap-2 align-items-center">
+                <div class="flex-fill">
+                    <label class="form-label mb-1">Serie</label>
+                    <InputNumber class="form-control text-center fw-bold" @bind-Value="row.TargetSets" aria-label="Serie" />
+                </div>
+                <div class="flex-fill">
+                    <label class="form-label mb-1">Reps min</label>
+                    <InputNumber class="form-control text-center fw-bold" @bind-Value="row.RepsMin" aria-label="Ripetizioni minime" />
+                </div>
+                <div class="flex-fill">
+                    <label class="form-label mb-1">Reps max</label>
+                    <InputNumber class="form-control text-center fw-bold" @bind-Value="row.RepsMax" aria-label="Ripetizioni massime" />
+                </div>
+            </div>
+            <ValidationMessage For="() => row.TargetSets" />
+            <ValidationMessage For="() => row.RepsMin" />
+            <ValidationMessage For="() => row.RepsMax" />
+        </div>
+    }
+
+    <div class="d-flex gap-2 mb-4">
+        <select class="form-select" @bind="addExerciseId">
+            <option value="0">Aggiungi esercizio…</option>
+            @foreach (var group in exercises.GroupBy(e => e.MuscleGroup))
+            {
+                <optgroup label="@group.Key">
+                    @foreach (var e in group)
+                    {
+                        <option value="@e.Id">@e.Name</option>
+                    }
+                </optgroup>
+            }
+        </select>
+        <button type="button" class="btn btn-ghost" disabled="@(addExerciseId == 0)" @onclick="AddExercise"><Icon Name="plus" Size="18" /></button>
+    </div>
+
+    @if (saved)
+    {
+        <div class="tile small mb-2" style="color:var(--accent)"><Icon Name="check" Size="16" /> Scheda salvata.</div>
+    }
+
+    <div class="d-grid gap-2">
+        <button type="button" class="btn btn-primary btn-lg" @onclick="SaveAndStart"><Icon Name="play" Size="16" /> Salva e inizia</button>
+        <div class="d-flex gap-2 justify-content-between">
+            <button type="submit" class="btn btn-ghost flex-grow-1">Salva</button>
+            <ConfirmButton OnConfirm="Delete" ConfirmText="Elimina davvero">Elimina</ConfirmButton>
+        </div>
+    </div>
+</EditForm>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private WorkoutTemplate? template;
+    private List<Exercise> exercises = [];
+    private int addExerciseId;
+    private bool loaded;
+    private bool saved;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        template = await TemplateService.GetAsync(Id);
+        exercises = await ExerciseService.GetAllAsync();
+        loaded = true;
+    }
+
+    private void Move(int index, int delta)
+    {
+        var list = template!.Exercises;
+        (list[index], list[index + delta]) = (list[index + delta], list[index]);
+        saved = false;
+    }
+
+    private void AddExercise()
+    {
+        var exercise = exercises.First(e => e.Id == addExerciseId);
+        template!.Exercises.Add(new TemplateExercise { ExerciseId = exercise.Id, Exercise = exercise });
+        addExerciseId = 0;
+        saved = false;
+    }
+
+    private async Task Save()
+    {
+        await TemplateService.SaveAsync(template!);
+        saved = true;
+    }
+
+    private async Task SaveAndStart()
+    {
+        if (string.IsNullOrWhiteSpace(template!.Name)) return;
+        await TemplateService.SaveAsync(template!);
+        var id = await Sessions.StartAsync(template!.Id);
+        Nav.NavigateTo($"session/{id}");
+    }
+
+    private async Task Delete()
+    {
+        await TemplateService.DeleteAsync(template!.Id);
+        Nav.NavigateTo("templates");
+    }
+}

@@ -1,0 +1,88 @@
+@page "/exercises/{Id:int}"
+@inject ExerciseService ExerciseService
+@inject StatsService Stats
+
+<PageTitle>@(exercise?.Name ?? "Esercizio") · Gym Tracker</PageTitle>
+
+@if (loaded && exercise is null)
+{
+    <p>Esercizio non trovato. <a href="exercises">Torna agli esercizi</a></p>
+    return;
+}
+@if (exercise is null || history is null)
+{
+    <p class="text-muted">Caricamento…</p>
+    return;
+}
+
+<a href="exercises" class="back-link"><Icon Name="back" Size="16" />Esercizi</a>
+<h1 class="page-title">@exercise.Name</h1>
+<div class="page-sub">@exercise.MuscleGroup@(exercise.Notes is null ? "" : $" · {exercise.Notes}")</div>
+
+@if (history.Count == 0)
+{
+    <div class="tile text-muted small">Nessuna serie registrata per questo esercizio.</div>
+    return;
+}
+
+<div class="row g-2 mb-3">
+    <div class="col-4">
+        <div class="stat-tile"><div class="label">Max</div><div class="value">@history.Max(h => h.TopWeightKg).ToString("0.#")<small>kg</small></div></div>
+    </div>
+    <div class="col-4">
+        <div class="stat-tile"><div class="label">1RM st.</div><div class="value">@history.Max(h => h.BestE1RmKg).ToString("0")<small>kg</small></div></div>
+    </div>
+    <div class="col-4">
+        <div class="stat-tile"><div class="label">Sessioni</div><div class="value">@history.Count</div></div>
+    </div>
+</div>
+
+<div class="tile mb-3">
+    <div class="fw-bold">Andamento del carico</div>
+    <LineChart Series="series" Unit="kg" AriaLabel="@($"Andamento del carico per {exercise.Name}")" />
+</div>
+
+<div class="section-title">Sessioni</div>
+<div class="list">
+    <table class="table">
+        <thead>
+            <tr><th>Data</th><th>Top set</th><th>1RM</th><th class="text-end">Volume</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var h in Enumerable.Reverse(history))
+            {
+                <tr>
+                    <td><a href="session/@h.SessionId">@h.Date.ToString("d MMM yy")</a></td>
+                    <td class="fw-bold">@h.TopWeightKg.ToString("0.##") × @h.RepsAtTopWeight</td>
+                    <td>@h.BestE1RmKg.ToString("0.#")</td>
+                    <td class="text-end text-muted">@h.VolumeKg.ToString("N0") kg</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Exercise? exercise;
+    private List<ExerciseSessionStat>? history;
+    private List<ChartSeries> series = [];
+    private bool loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        exercise = await ExerciseService.GetAsync(Id);
+        history = exercise is null ? null : await Stats.GetExerciseHistoryAsync(Id);
+        loaded = true;
+
+        if (history is { Count: > 0 })
+        {
+            series =
+            [
+                new("Top set", "--series-1", history.Select(h => new ChartPoint(h.Date, h.TopWeightKg)).ToList()),
+                new("1RM stimato", "--series-2", history.Select(h => new ChartPoint(h.Date, Math.Round(h.BestE1RmKg, 1))).ToList()),
+            ];
+        }
+    }
+}

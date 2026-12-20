@@ -1,0 +1,30 @@
+@page "/history"
+@inject SessionService Sessions
+
+<PageTitle>Storico · Gym Tracker</PageTitle>
+
+<h1 class="page-title">Storico</h1>
+
+@if (sessions is null)
+{
+    <p class="text-muted">Caricamento…</p>
+}
+else if (sessions.Count == 0)
+{
+    <div class="page-sub">Ancora nessun allenamento registrato.</div>
+}
+else
+{
+    <div class="row g-2 mb-3 mt-1">
+        <div class="col-4"><div class="stat-tile"><div class="label">Sessioni</div><div class="value">@sessions.Count</div></div></div>
+        <div class="col-4"><div class="stat-tile"><div class="label">Serie</div><div class="value">@sessions.Sum(s => s.SetCount)</div></div></div>
+        <div class="col-4"><div class="stat-tile"><div class="label">Volume</div><div class="value">@((sessions.Sum(s => s.VolumeKg) / 1000).ToString("0.#"))<small>t</small></div></div></div>
+    </div>
+    <SessionList Items="sessions" />
+}
+
+@code {
+    private List<SessionSummary>? sessions;
+
+    protected override async Task OnInitializedAsync() => sessions = await Sessions.GetRecentAsync();
+}

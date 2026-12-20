@@ -1,0 +1,54 @@
+@page "/templates"
+@inject TemplateService TemplateService
+@inject NavigationManager Nav
+
+<PageTitle>Schede · Gym Tracker</PageTitle>
+
+<h1 class="page-title">Schede</h1>
+<div class="page-sub">I tuoi allenamenti tipo, da avviare con un tocco.</div>
+
+<EditForm Model="form" OnValidSubmit="Create" FormName="new-template" class="mb-3">
+    <DataAnnotationsValidator />
+    <div class="d-flex gap-2">
+        <InputText class="form-control" placeholder="Nuova scheda (es. Push, Gambe…)" @bind-Value="form.Name" />
+        <button type="submit" class="btn btn-primary text-nowrap"><Icon Name="plus" Size="18" /> Crea</button>
+    </div>
+    <ValidationMessage For="() => form.Name" />
+</EditForm>
+
+@if (templates is null)
+{
+    <p class="text-muted">Caricamento…</p>
+}
+else if (templates.Count == 0)
+{
+    <div class="tile text-muted small">Nessuna scheda. Creane una qui sopra e aggiungi gli esercizi.</div>
+}
+else
+{
+    <div class="list">
+        @foreach (var t in templates)
+        {
+            <a class="list-row" href="templates/@t.Id">
+                <div class="grow">
+                    <div class="title">@t.Name</div>
+                    <div class="meta">@t.ExerciseCount esercizi</div>
+                </div>
+                <Icon Name="chevron" Size="18" Class="chev" />
+            </a>
+        }
+    </div>
+}
+
+@code {
+    private List<TemplateSummary>? templates;
+    private WorkoutTemplate form = new();
+
+    protected override async Task OnInitializedAsync() => templates = await TemplateService.GetAllAsync();
+
+    private async Task Create()
+    {
+        var id = await TemplateService.CreateAsync(form.Name);
+        Nav.NavigateTo($"templates/{id}");
+    }
+}

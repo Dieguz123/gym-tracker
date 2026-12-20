@@ -1,0 +1,139 @@
+@* Grafico a linee in SVG puro (niente librerie JS). Asse X temporale, un solo asse Y. *@
+
+<div class="viz-root">
+    @if (Series.Count > 1)
+    {
+        <div class="viz-legend mb-1">
+            @foreach (var s in Series)
+            {
+                <span><span class="swatch" style="background: var(@s.ColorVar)"></span>@s.Name</span>
+            }
+        </div>
+    }
+
+    <div class="viz-tooltip">
+        @if (hoverDate is { } d)
+        {
+            <strong>@d.ToString("dd/MM/yy")</strong>
+            @foreach (var s in Series)
+            {
+                var p = s.Points.FirstOrDefault(p => p.X == d);
+                if (p is not null)
+                {
+                    <span class="ms-2">@s.Name: <strong>@p.Y.ToString("0.#") @Unit</strong></span>
+                }
+            }
+        }
+        else
+        {
+            <span class="text-muted">Tocca il grafico per i valori</span>
+        }
+    </div>
+
+    <svg viewBox="0 0 @W @H" role="img" aria-label="@AriaLabel" @onmouseleave="() => hoverDate = null">
+        @* Griglia e etichette asse Y (le <g> servono perché Razor interpreta <text> come tag speciale) *@
+        @foreach (var t in yTicks)
+        {
+            var y = Y(t);
+            <g>
+                <line x1="@PadL" x2="@(W - PadR)" y1="@F(y)" y2="@F(y)" stroke="var(--grid)" stroke-width="1" />
+                <text x="@(PadL - 6)" y="@F(y + 4)" text-anchor="end" font-size="11" fill="var(--text-secondary)">@t.ToString("0.#")</text>
+            </g>
+        }
+
+        @* Etichette asse X: prima e ultima data *@
+        @if (dates.Count > 0)
+        {
+            <g font-size="11" fill="var(--text-secondary)">
+                <text x="@F(X(dates[0]))" y="@(H - 6)" text-anchor="@(dates.Count == 1 ? "middle" : "start")">@dates[0].ToString("dd/MM/yy")</text>
+                @if (dates.Count > 1)
+                {
+                    <g><text x="@F(X(dates[^1]))" y="@(H - 6)" text-anchor="end">@dates[^1].ToString("dd/MM/yy")</text></g>
+                }
+            </g>
+        }
+        }
+
+        @* Crosshair *@
+        @if (hoverDate is { } hd)
+        {
+            <line x1="@F(X(hd))" x2="@F(X(hd))" y1="@PadT" y2="@(H - PadB)" stroke="var(--text-secondary)" stroke-width="1" stroke-dasharray="3 3" />
+        }
+
+        @foreach (var s in Series)
+        {
+            var pts = s.Points.OrderBy(p => p.X).ToList();
+            <polyline fill="none" stroke="var(@s.ColorVar)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"
+                      points="@string.Join(" ", pts.Select(p => $"{F(X(p.X))},{F(Y(p.Y))}"))" />
+            @foreach (var p in pts)
+            {
+                var active = hoverDate == p.X;
+                <circle cx="@F(X(p.X))" cy="@F(Y(p.Y))" r="@(active ? 5 : 4)" fill="var(@s.ColorVar)"
+                        stroke="var(--surface-1)" stroke-width="2" />
+            }
+        }
+
+        @* Aree di tocco: una colonna per data, più larga del punto *@
+        @for (var i = 0; i < dates.Count; i++)
+        {
+            var date = dates[i];
+            var left = i == 0 ? PadL : (X(dates[i - 1]) + X(date)) / 2;
+            var right = i == dates.Count - 1 ? W - PadR : (X(date) + X(dates[i + 1])) / 2;
+            <rect x="@F(left)" y="@PadT" width="@F(Math.Max(right - left, 1))" height="@(H - PadT - PadB)" fill="transparent"
+                  @onmouseover="() => hoverDate = date" @onclick="() => hoverDate = date" />
+        }
+    </svg>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ChartSeries> Series { get; set; } = [];
+    [Parameter] public string Unit { get; set; } = "";
+    [Parameter] public string AriaLabel { get; set; } = "Grafico";
+
+    private const double W = 600, H = 220, PadL = 44, PadR = 14, PadT = 10, PadB = 24;
+
+    private List<DateTime> dates = [];
+    private List<double> yTicks = [];
+    private double yMin, yMax;
+    private DateTime? hoverDate;
+
+    protected override void OnParametersSet()
+    {
+        dates = Series.SelectMany(s => s.Points).Select(p => p.X).Distinct().Order().ToList();
+        var values = Series.SelectMany(s => s.Points).Select(p => p.Y).ToList();
+        if (values.Count == 0)
+        {
+            yTicks = [];
+            return;
+        }
+
+        var (lo, hi) = (values.Min(), values.Max());
+        if (hi - lo < 1) { lo -= 2.5; hi += 2.5; }
+
+        var step = NiceStep((hi - lo) / 4);
+        yMin = Math.Floor(lo / step) * step;
+        yMax = Math.Ceiling(hi / step) * step;
+        yTicks = [];
+        for (var t = yMin; t <= yMax + step / 2; t += step) yTicks.Add(t);
+    }
+
+    private static double NiceStep(double raw)
+    {
+        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+        var normalized = raw / magnitude;
+        var nice = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 2.5 ? 2.5 : normalized <= 5 ? 5 : 10;
+        return nice * magnitude;
+    }
+
+    private double X(DateTime d)
+    {
+        if (dates.Count <= 1) return (PadL + W - PadR) / 2;
+        var span = (dates[^1] - dates[0]).TotalSeconds;
+        return PadL + (d - dates[0]).TotalSeconds / span * (W - PadL - PadR);
+    }
+
+    private double Y(double v) => H - PadB - (v - yMin) / (yMax - yMin) * (H - PadT - PadB);
+
+    // Coordinate SVG sempre col punto decimale, qualunque sia la cultura corrente.
+    private static string F(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

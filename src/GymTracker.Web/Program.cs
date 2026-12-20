@@ -1,10 +1,16 @@
+using System.Globalization;
 using GymTracker.Web.Components;
 using GymTracker.Web.Data;
+using GymTracker.Web.Services;
 using Microsoft.EntityFrameworkCore;
+
+// App personale in italiano: formati di date e numeri fissi, indipendenti dalla macchina che la ospita.
+var italian = CultureInfo.GetCultureInfo("it-IT");
+CultureInfo.DefaultThreadCurrentCulture = italian;
+CultureInfo.DefaultThreadCurrentUICulture = italian;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
@@ -16,13 +22,26 @@ var connectionString = builder.Configuration.GetConnectionString("GymTracker")
 builder.Services.AddDbContextFactory<GymTrackerDbContext>(options =>
     options.UseSqlite(connectionString));
 
+// Servizi applicativi: senza stato, tengono solo la factory. Scoped = uno per circuito.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<ExerciseService>();
+builder.Services.AddScoped<TemplateService>();
+builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<StatsService>();
+builder.Services.AddScoped<KneeService>();
+
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// Applica le migration all'avvio: comodo per un'app personale con SQLite (niente passaggi manuali al deploy).
+await using (var db = await app.Services.GetRequiredService<IDbContextFactory<GymTrackerDbContext>>()
+                 .CreateDbContextAsync())
+{
+    await db.Database.MigrateAsync();
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);

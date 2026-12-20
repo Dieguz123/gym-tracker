@@ -1,0 +1,132 @@
+@page "/knee"
+@inject KneeService KneeService
+@inject TimeProvider Clock
+@inject IJSRuntime JS
+
+<PageTitle>Ginocchio · Gym Tracker</PageTitle>
+
+<h1 class="page-title">Ginocchio</h1>
+<div class="page-sub">Annota cedimenti e fastidi: il riepilogo è pronto da mandare.</div>
+
+<div class="tile mb-3">
+    <EditForm Model="form" OnValidSubmit="Save" FormName="knee-note">
+        <DataAnnotationsValidator />
+        <div class="segmented mb-3" role="group" aria-label="Tipo di evento">
+            @foreach (var kind in Enum.GetValues<KneeEventKind>())
+            {
+                <button type="button" class="@(form.Kind == kind ? "on" : "")" @onclick="() => form.Kind = kind">@kind</button>
+            }
+        </div>
+        <div class="mb-3">
+            <div class="d-flex justify-content-between">
+                <label class="form-label mb-0" for="intensity">Intensità</label>
+                <span class="fw-bold num">@form.Intensity<span class="text-muted">/10</span></span>
+            </div>
+            <input id="intensity" type="range" class="form-range" min="0" max="10" step="1" @bind="form.Intensity" @bind:event="oninput" />
+        </div>
+        <div class="mb-2">
+            <InputText class="form-control" placeholder="Durante… (es. squat, scale)" @bind-Value="form.Context" />
+        </div>
+        <div class="mb-2">
+            <input type="datetime-local" class="form-control" @bind="form.Date" aria-label="Data e ora" />
+        </div>
+        <div class="mb-3">
+            <InputTextArea class="form-control" rows="2" placeholder="Dettagli (facoltativi)" @bind-Value="form.Notes" />
+            <ValidationMessage For="() => form.Notes" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg w-100">Salva nota</button>
+    </EditForm>
+</div>
+
+<div class="section-title">Riepilogo da copiare</div>
+<div class="d-flex gap-2 mb-2">
+    <select class="form-select" @bind="periodDays" @bind:after="Load">
+        <option value="7">Ultimi 7 giorni</option>
+        <option value="30">Ultimi 30 giorni</option>
+        <option value="90">Ultimi 90 giorni</option>
+    </select>
+    <button class="btn btn-ghost text-nowrap" @onclick="Copy"><Icon Name="@(copied ? "check" : "copy")" Size="16" /> @(copied ? "Copiato" : "Copia")</button>
+</div>
+<textarea class="form-control mb-3 font-monospace small" rows="6" readonly>@summary</textarea>
+
+<div class="section-title">Voci</div>
+@if (notes is null)
+{
+    <p class="text-muted">Caricamento…</p>
+}
+else if (notes.Count == 0)
+{
+    <div class="tile text-muted small">Nessuna voce nel periodo.</div>
+}
+else
+{
+    <div class="list">
+        @foreach (var n in notes)
+        {
+            <div class="list-row align-items-start">
+                <div class="grow">
+                    <div>
+                        <span class="pill @(n.Kind == KneeEventKind.Cedimento ? "danger" : "")">@n.Kind</span>
+                        <strong class="ms-1 num">@n.Intensity/10</strong>
+                        @if (!string.IsNullOrWhiteSpace(n.Context))
+                        {
+                            <span class="text-muted"> · @n.Context</span>
+                        }
+                    </div>
+                    <div class="meta mt-1">@n.Date.ToString("ddd d MMM yy · HH:mm")</div>
+                    @if (!string.IsNullOrWhiteSpace(n.Notes))
+                    {
+                        <div class="small mt-1">@n.Notes</div>
+                    }
+                </div>
+                <ConfirmButton SizeClass="btn-sm" ButtonClass="btn-icon danger" ConfirmText="Sì" OnConfirm="() => Delete(n)"><Icon Name="x" Size="16" /></ConfirmButton>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private KneeNote form = new();
+    private List<KneeNote>? notes;
+    private int periodDays = 30;
+    private string summary = "";
+    private bool copied;
+
+    protected override async Task OnInitializedAsync()
+    {
+        NewForm();
+        await Load();
+    }
+
+    private void NewForm() => form = new KneeNote { Date = TruncateToMinute(Clock.GetLocalNow().DateTime) };
+
+    private static DateTime TruncateToMinute(DateTime d) => new(d.Year, d.Month, d.Day, d.Hour, d.Minute, 0);
+
+    private async Task Load()
+    {
+        var now = Clock.GetLocalNow().DateTime;
+        var from = now.Date.AddDays(-periodDays + 1);
+        notes = await KneeService.GetAsync(from);
+        summary = KneeService.BuildSummary(notes, from, now);
+        copied = false;
+    }
+
+    private async Task Save()
+    {
+        await KneeService.SaveAsync(form);
+        NewForm();
+        await Load();
+    }
+
+    private async Task Delete(KneeNote note)
+    {
+        await KneeService.DeleteAsync(note.Id);
+        await Load();
+    }
+
+    private async Task Copy()
+    {
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", summary);
+        copied = true;
+    }
+}

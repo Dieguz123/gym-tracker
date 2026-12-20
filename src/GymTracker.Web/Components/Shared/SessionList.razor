@@ -1,0 +1,32 @@
+<div class="list">
+    @foreach (var s in Items)
+    {
+        <a class="list-row" href="session/@s.Id">
+            <div class="grow">
+                <div class="title text-truncate">
+                    @(s.TemplateName ?? "Sessione libera")
+                    @if (s.EndedAt is null)
+                    {
+                        <span class="pill live ms-1">in corso</span>
+                    }
+                </div>
+                <div class="meta">
+                    @s.StartedAt.ToString("ddd d MMM · HH:mm")
+                    @if (s.Duration is { } d)
+                    {
+                        <text> · @((int)d.TotalMinutes) min</text>
+                    }
+                </div>
+            </div>
+            <div class="text-end num">
+                <div class="fw-bold">@s.SetCount <span class="text-muted small fw-normal">serie</span></div>
+                <div class="meta">@s.VolumeKg.ToString("N0") kg</div>
+            </div>
+            <Icon Name="chevron" Size="18" Class="chev" />
+        </a>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SessionSummary> Items { get; set; } = [];
+}
