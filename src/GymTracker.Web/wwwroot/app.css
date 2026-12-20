@@ -745,3 +745,6 @@ a.cal-day:hover { outline: 2px solid var(--text-2); }
     *, *::before { animation: none !important; transition: none !important; }
 }
 .min-w-0 { min-width: 0; }
+
+/* ---------- Login ---------- */
+.auth-main { max-width: 420px; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding-bottom: 4rem; }

@@ -1,0 +1,31 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      Auth__Password: ${GYM_PASSWORD:?Imposta GYM_PASSWORD nel file .env}
+      # L'app sta dietro Caddy: legge da X-Forwarded-For/Proto il vero IP del client e lo schema https.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    volumes:
+      - gym-data:/data
+    mem_limit: 384m
+
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Imposta DOMAIN nel file .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  gym-data:
+  caddy-data:
+  caddy-config:

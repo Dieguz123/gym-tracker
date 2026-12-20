@@ -1,0 +1,11 @@
+**/bin
+**/obj
+.git
+.idea
+.github
+tests
+*.md
+*.db
+*.db-shm
+*.db-wal
+.env

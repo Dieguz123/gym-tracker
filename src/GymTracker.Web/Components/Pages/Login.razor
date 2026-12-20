@@ -1,0 +1,67 @@
+@page "/login"
+@layout BlankLayout
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@attribute [EnableRateLimiting(LoginRateLimit)]
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.RateLimiting
+@inject IConfiguration Config
+@inject NavigationManager Nav
+
+@* Pagina renderizzata lato server senza interattività: serve l'HttpContext per scrivere il cookie di accesso. *@
+
+<PageTitle>Accedi · Gym Tracker</PageTitle>
+
+<div class="eyebrow">Gym Tracker</div>
+<h1 class="page-title">Accedi<span class="dot">.</span></h1>
+<p class="page-sub">Inserisci la password per entrare. Resti collegato per sei mesi.</p>
+
+<form method="post" class="mt-4" @formname="login" @onsubmit="SignIn">
+    <AntiforgeryToken />
+    <input type="hidden" name="ReturnUrl" value="@ReturnUrl" />
+    <label for="pw" class="field-label">Password</label>
+    <input id="pw" name="Password" type="password" class="input-x" autocomplete="current-password" autofocus required />
+    @if (failed)
+    {
+        <div class="validation-message">Password sbagliata.</div>
+    }
+    <button type="submit" class="btn-x btn-lime lg block mt-3">Entra</button>
+</form>
+
+@code {
+    public const string LoginRateLimit = "login";
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = null!;
+
+    [SupplyParameterFromForm] private string? Password { get; set; }
+    [SupplyParameterFromForm] private string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "ReturnUrl")] private string? QueryReturnUrl { get; set; }
+
+    private bool failed;
+
+    protected override void OnInitialized() => ReturnUrl ??= QueryReturnUrl;
+
+    private async Task SignIn()
+    {
+        if (!PasswordGate.Verify(Config[PasswordGate.ConfigKey], Password))
+        {
+            failed = true;
+            return;
+        }
+
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, "me")], CookieAuthenticationDefaults.AuthenticationScheme);
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(identity),
+            new AuthenticationProperties { IsPersistent = true });
+
+        // Solo indirizzi interni: niente redirect verso siti esterni passati nella query string.
+        Nav.NavigateTo(IsLocal(ReturnUrl) ? ReturnUrl! : "/", forceLoad: true);
+    }
+
+    private static bool IsLocal(string? url) =>
+        !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\");
+}
