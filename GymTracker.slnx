@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/GymTracker.Web/GymTracker.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GymTracker.Tests/GymTracker.Tests.csproj" />
+  </Folder>
 </Solution>
