@@ -27,3 +27,11 @@ public record PersonalRecord(
 public record WeeklySetsRow(MuscleGroup MuscleGroup, IReadOnlyList<int> SetsPerWeek);
 
 public record WeeklySetsReport(IReadOnlyList<DateTime> WeekStarts, IReadOnlyList<WeeklySetsRow> Rows);
+
+/// <summary>Scheda con i dati per la card: gruppi muscolari, serie previste e uso nel tempo.</summary>
+public record TemplateOverview(
+    int Id, string Name, int ExerciseCount, int TotalSets,
+    IReadOnlyList<MuscleGroup> MuscleGroups, DateTime? LastUsed, int TimesUsed);
+
+/// <summary>Riassunto di un esercizio per la lista: sessioni, carico massimo, 1RM e andamento recente.</summary>
+public record ExerciseOverview(int SessionCount, double MaxKg, double BestE1RmKg, IReadOnlyList<double> RecentE1RmKg);

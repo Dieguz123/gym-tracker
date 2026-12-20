@@ -93,10 +93,51 @@ public class StatsServiceTests : IDisposable
         Assert.Equal(1280, recent[1].VolumeKg);
     }
 
-    private async Task<int> LogSession(DateTime at, params (int ExerciseId, double Kg, int Reps)[] sets)
+    [Fact]
+    public async Task ExerciseOverview_summarizes_sessions_max_and_recent_trend()
+    {
+        await LogSession(new DateTime(2026, 12, 1), (Bench, 80, 5), (Bench, 70, 10)); // migliore: 70×10 = 93,3
+        await LogSession(new DateTime(2026, 12, 8), (Bench, 85, 3));                  // 93,5
+        await LogSession(new DateTime(2026, 12, 15), (Squat, 100, 5));
+
+        var overview = await _stats.GetExerciseOverviewAsync(recent: 8);
+
+        var bench = overview[Bench];
+        Assert.Equal(2, bench.SessionCount);
+        Assert.Equal(85, bench.MaxKg);
+        Assert.Equal(93.5, bench.BestE1RmKg, 3);
+        Assert.Equal([93.333, 93.5], bench.RecentE1RmKg.Select(v => Math.Round(v, 3)));
+        Assert.Equal(1, overview[Squat].SessionCount);
+    }
+
+    [Fact]
+    public async Task TemplateOverview_reports_groups_target_sets_and_usage()
+    {
+        var templates = new TemplateService(_db);
+        var id = await templates.CreateAsync("Push");
+        var push = (await templates.GetAsync(id))!;
+        push.Exercises.Add(new TemplateExercise { ExerciseId = Bench, TargetSets = 4 });
+        push.Exercises.Add(new TemplateExercise { ExerciseId = Squat, TargetSets = 3 });
+        await templates.SaveAsync(push);
+        await LogSession(new DateTime(2026, 12, 1), id, (Bench, 80, 8));
+        await LogSession(new DateTime(2026, 12, 8), id, (Bench, 80, 8));
+
+        var t = Assert.Single(await templates.GetOverviewAsync());
+
+        Assert.Equal(2, t.ExerciseCount);
+        Assert.Equal(7, t.TotalSets);
+        Assert.Equal([MuscleGroup.Petto, MuscleGroup.Quadricipiti], t.MuscleGroups);
+        Assert.Equal(new DateTime(2026, 12, 8), t.LastUsed);
+        Assert.Equal(2, t.TimesUsed);
+    }
+
+    private Task<int> LogSession(DateTime at, params (int ExerciseId, double Kg, int Reps)[] sets) =>
+        LogSession(at, null, sets);
+
+    private async Task<int> LogSession(DateTime at, int? templateId, params (int ExerciseId, double Kg, int Reps)[] sets)
     {
         _clock.Now = at;
-        var id = await _sessions.StartAsync(null);
+        var id = await _sessions.StartAsync(templateId);
         foreach (var s in sets)
             await _sessions.AddSetAsync(id, s.ExerciseId, s.Kg, s.Reps);
         return id;

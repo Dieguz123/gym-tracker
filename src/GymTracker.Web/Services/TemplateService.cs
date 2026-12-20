@@ -15,6 +15,31 @@ public class TemplateService(IDbContextFactory<GymTrackerDbContext> dbFactory)
             .ToListAsync();
     }
 
+    /// <summary>Schede con gruppi muscolari, serie totali previste, ultima volta e numero di volte svolte.</summary>
+    public async Task<List<TemplateOverview>> GetOverviewAsync()
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var rows = await db.WorkoutTemplates
+            .OrderBy(t => t.Name)
+            .Select(t => new
+            {
+                t.Id,
+                t.Name,
+                Exercises = t.Exercises.OrderBy(x => x.Position)
+                    .Select(x => new { x.TargetSets, x.Exercise!.MuscleGroup }).ToList(),
+                LastUsed = db.WorkoutSessions.Where(s => s.WorkoutTemplateId == t.Id)
+                    .Max(s => (DateTime?)s.StartedAt),
+                TimesUsed = db.WorkoutSessions.Count(s => s.WorkoutTemplateId == t.Id),
+            })
+            .ToListAsync();
+
+        return rows.Select(r => new TemplateOverview(
+                r.Id, r.Name, r.Exercises.Count, r.Exercises.Sum(x => x.TargetSets),
+                r.Exercises.Select(x => x.MuscleGroup).Distinct().ToList(),
+                r.LastUsed, r.TimesUsed))
+            .ToList();
+    }
+
     public async Task<WorkoutTemplate?> GetAsync(int id)
     {
         await using var db = await dbFactory.CreateDbContextAsync();

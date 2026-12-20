@@ -43,6 +43,34 @@ public class StatsService(IDbContextFactory<GymTrackerDbContext> dbFactory)
             .ToList();
     }
 
+    /// <summary>
+    /// Per ogni esercizio con almeno una serie: sessioni, carico massimo, miglior 1RM stimato
+    /// e il miglior 1RM delle ultime <paramref name="recent"/> sessioni (per il mini-grafico).
+    /// </summary>
+    public async Task<Dictionary<int, ExerciseOverview>> GetExerciseOverviewAsync(int recent = 8)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var sets = await db.SetEntries
+            .Select(s => new { s.ExerciseId, s.WorkoutSessionId, s.WorkoutSession!.StartedAt, s.WeightKg, s.Reps })
+            .ToListAsync();
+
+        return sets
+            .GroupBy(s => s.ExerciseId)
+            .ToDictionary(g => g.Key, g =>
+            {
+                var perSession = g
+                    .GroupBy(s => new { s.WorkoutSessionId, s.StartedAt })
+                    .OrderBy(x => x.Key.StartedAt)
+                    .Select(x => x.Max(s => EstimateOneRepMax(s.WeightKg, s.Reps)))
+                    .ToList();
+                return new ExerciseOverview(
+                    perSession.Count,
+                    g.Max(s => s.WeightKg),
+                    perSession.Max(),
+                    perSession.TakeLast(recent).ToList());
+            });
+    }
+
     public async Task<List<PersonalRecord>> GetPersonalRecordsAsync()
     {
         await using var db = await dbFactory.CreateDbContextAsync();
