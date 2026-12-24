@@ -189,16 +189,36 @@
                 @for (var i = 0; i < block.Sets.Count; i++)
                 {
                     var set = block.Sets[i];
+                    var n = i + 1;
+                    if (editSetId == set.Id)
+                    {
+                        <div class="set-row editing">
+                            <span class="idx">@n</span>
+                            <input class="set-edit" type="number" inputmode="decimal" step="0.5" min="0" aria-label="Peso serie @n" @bind="editWeight" />
+                            <small class="unit">kg ×</small>
+                            <input class="set-edit reps" type="number" inputmode="numeric" step="1" min="1" aria-label="Ripetizioni serie @n" @bind="editReps" />
+                            <button type="button" class="icon-btn ok" aria-label="Salva serie @n" disabled="@busy" @onclick="() => SaveSet(set)"><Icon Name="check" Size="18" Stroke="2.8" /></button>
+                            <button type="button" class="icon-btn" aria-label="Annulla modifica" @onclick="() => editSetId = null"><Icon Name="x" Size="16" Stroke="2.2" /></button>
+                        </div>
+                        <div class="set-edit-actions">
+                            @if (editError is not null)
+                            {
+                                <span class="validation-message m-0">@editError</span>
+                            }
+                            <button type="button" class="btn-x btn-text-down sm ms-auto" @onclick="() => DeleteSet(block, set)">Elimina serie</button>
+                        </div>
+                        continue;
+                    }
                     var trend = Trend(block, i);
-                    <div class="set-row">
-                        <span class="idx">@(i + 1)</span>
+                    <button type="button" class="set-row" aria-label="Modifica serie @n" @onclick="() => EditSet(set)">
+                        <span class="idx">@n</span>
                         <span class="val">@set.WeightKg.ToString("0.##")<small> kg</small> × @set.Reps</span>
                         @if (trend is not null)
                         {
                             <span class="trend @trend.Value.Css">@trend.Value.Text</span>
                         }
-                        <button class="icon-btn" aria-label="Elimina serie @(i + 1)" @onclick="() => DeleteSet(block, set)"><Icon Name="x" Size="16" Stroke="2.2" /></button>
-                    </div>
+                        <span class="edit-hint"><Icon Name="edit" Size="15" Stroke="2.2" /></span>
+                    </button>
                 }
             </div>
         }
@@ -210,8 +230,9 @@
                     <input id="w-@block.Exercise.Id" type="number" inputmode="decimal" step="0.5" min="0" placeholder="0" @bind="block.WeightInput" />
                 </div>
                 <div class="btns">
-                    <button type="button" aria-label="Meno 2,5 kg" @onclick="() => StepWeight(block, -WeightStep)"><Icon Name="minus" Size="22" /></button>
-                    <button type="button" aria-label="Più 2,5 kg" @onclick="() => StepWeight(block, WeightStep)"><Icon Name="plus" Size="22" /></button>
+                    @* Niente @onclick: i +/- li gestisce gym.js nel browser, al server arriva solo il valore finale. *@
+                    <button type="button" aria-label="Meno 2,5 kg" data-step="-2.5" data-min="0" data-target="w-@block.Exercise.Id"><Icon Name="minus" Size="22" /></button>
+                    <button type="button" aria-label="Più 2,5 kg" data-step="2.5" data-min="0" data-target="w-@block.Exercise.Id"><Icon Name="plus" Size="22" /></button>
                 </div>
             </div>
             <div class="stepper">
@@ -220,8 +241,8 @@
                     <input id="r-@block.Exercise.Id" type="number" inputmode="numeric" step="1" min="1" placeholder="0" @bind="block.RepsInput" />
                 </div>
                 <div class="btns">
-                    <button type="button" aria-label="Meno una ripetizione" @onclick="() => StepReps(block, -1)"><Icon Name="minus" Size="22" /></button>
-                    <button type="button" aria-label="Più una ripetizione" @onclick="() => StepReps(block, 1)"><Icon Name="plus" Size="22" /></button>
+                    <button type="button" aria-label="Meno una ripetizione" data-step="-1" data-min="1" data-target="r-@block.Exercise.Id"><Icon Name="minus" Size="22" /></button>
+                    <button type="button" aria-label="Più una ripetizione" data-step="1" data-min="1" data-target="r-@block.Exercise.Id"><Icon Name="plus" Size="22" /></button>
                 </div>
             </div>
         </div>
@@ -232,10 +253,20 @@
         {
             <div class="validation-message">@block.Error</div>
         }
-        @if (live && lastSetAt is { } last)
-        {
-            <div class="rest-line"><Icon Name="timer" Size="15" Stroke="2.2" /> Recupero <b><Elapsed Since="last" /></b></div>
-        }
+        @* Una sola riga: conto alla rovescia (gt-rest, nel browser) se c'è una serie recente, altrimenti
+           il recupero impostato. I -/+ cambiano il recupero di questo esercizio. Gli stati li gestisce il CSS. *@
+        <div class="rest-line">
+            <Icon Name="timer" Size="15" Stroke="2.2" />
+            <span class="r-idle">Recupero <b>@Elapsed.Format(TimeSpan.FromSeconds(block.Exercise.RestSeconds))</b></span>
+            @if (live && lastSet is { } last)
+            {
+                <span class="r-run">Recupero</span><span class="r-done">Recupero finito</span>
+                <b class="r-timer"><gt-rest @key="last.Id" since="@Elapsed.UnixMs(last.LoggedAt)" seconds="@RestOf(last)"></gt-rest></b>
+                <span class="r-of">/ @Elapsed.Format(TimeSpan.FromSeconds(RestOf(last)))</span>
+            }
+            <button type="button" class="icon-btn sm" aria-label="Recupero meno 15 secondi" disabled="@(block.Exercise.RestSeconds <= Exercise.MinRestSeconds)" @onclick="() => AdjustRest(block, -15)"><Icon Name="minus" Size="14" Stroke="2.4" /></button>
+            <button type="button" class="icon-btn sm" aria-label="Recupero più 15 secondi" disabled="@(block.Exercise.RestSeconds >= Exercise.MaxRestSeconds)" @onclick="() => AdjustRest(block, 15)"><Icon Name="plus" Size="14" Stroke="2.4" /></button>
+        </div>
     </section>
 }
 
@@ -289,7 +320,7 @@
     private double volume => blocks.Sum(b => b.Sets.Sum(s => s.WeightKg * s.Reps));
     private int targetTotal => blocks.Sum(b => b.Target?.TargetSets ?? 0);
     private int SegmentsOn => blocks.Sum(b => b.Target is { } t ? Math.Min(b.Sets.Count, t.TargetSets) : 0);
-    private DateTime? lastSetAt => blocks.SelectMany(b => b.Sets).Select(s => (DateTime?)s.LoggedAt).Max();
+    private SetEntry? lastSet => blocks.SelectMany(b => b.Sets).MaxBy(s => s.LoggedAt);
 
     private IEnumerable<Exercise> available =>
         allExercises.Where(e => blocks.All(b => b.Exercise.Id != e.Id));
@@ -407,6 +438,47 @@
     {
         await Sessions.DeleteSetAsync(set.Id);
         block.Sets.Remove(set);
+        editSetId = null;
+    }
+
+    // ---- Correzione di una serie già registrata ----
+    private int? editSetId;
+    private double? editWeight;
+    private int? editReps;
+    private string? editError;
+
+    private void EditSet(SetEntry set)
+    {
+        editSetId = set.Id;
+        editWeight = set.WeightKg;
+        editReps = set.Reps;
+        editError = null;
+    }
+
+    private async Task SaveSet(SetEntry set)
+    {
+        if (editWeight is not { } weight || editReps is not { } reps || !SessionService.IsValidSet(weight, reps))
+        {
+            editError = "Peso tra 0 e 1000, ripetizioni tra 1 e 200.";
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            if (!await Sessions.UpdateSetAsync(set.Id, weight, reps))
+            {
+                editError = "Serie non trovata.";
+                return;
+            }
+            set.WeightKg = weight;
+            set.Reps = reps;
+            editSetId = null;
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     // ---- Sostituzione di un esercizio della scheda (es. macchina occupata) ----
@@ -565,11 +637,13 @@
         };
     }
 
-    private const double WeightStep = 2.5;
+    // ---- Recupero ----
 
-    private static void StepWeight(Block block, double delta) =>
-        block.WeightInput = Math.Max(0, (block.WeightInput ?? 0) + delta);
+    /// <summary>Il recupero che vale dopo questa serie: quello del suo esercizio.</summary>
+    private int RestOf(SetEntry set) =>
+        blocks.FirstOrDefault(b => b.Exercise.Id == set.ExerciseId)?.Exercise.RestSeconds ?? Exercise.DefaultRestSeconds;
 
-    private static void StepReps(Block block, int delta) =>
-        block.RepsInput = Math.Max(1, (block.RepsInput ?? 0) + delta);
+    /// <summary>Regolato dalla sessione, ma salvato sull'esercizio: dalla prossima volta parte già giusto.</summary>
+    private async Task AdjustRest(Block block, int delta) =>
+        block.Exercise.RestSeconds = await Exercises.SetRestAsync(block.Exercise.Id, block.Exercise.RestSeconds + delta);
 }

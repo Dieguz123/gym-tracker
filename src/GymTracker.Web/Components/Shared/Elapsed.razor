@@ -1,34 +1,17 @@
-@* Tempo trascorso da Since, aggiornato ogni secondo. Formato m:ss, oppure h:mm:ss oltre l'ora. *@
-@implements IDisposable
-@inject TimeProvider Clock
+@* Tempo trascorso da Since. Il conteggio gira nel browser (gt-elapsed in wwwroot/gym.js):
+   nessun messaggio dal server ogni secondo. Formato m:ss, oppure h:mm:ss oltre l'ora. *@
 
-@Format(Clock.GetLocalNow().DateTime - Since)
+<gt-elapsed since="@UnixMs(Since)"></gt-elapsed>
 
 @code {
     [Parameter, EditorRequired] public DateTime Since { get; set; }
 
-    private PeriodicTimer? timer;
-    private readonly CancellationTokenSource cts = new();
-
-    protected override void OnAfterRender(bool firstRender)
-    {
-        if (firstRender)
-            _ = Tick();
-    }
-
-    private async Task Tick()
-    {
-        timer = new PeriodicTimer(TimeSpan.FromSeconds(1), Clock);
-        try
-        {
-            while (await timer.WaitForNextTickAsync(cts.Token))
-                await InvokeAsync(StateHasChanged);
-        }
-        catch (OperationCanceledException)
-        {
-            // Componente rimosso dalla pagina.
-        }
-    }
+    /// <summary>
+    /// Le date nel DB sono nell'ora locale del server (Europe/Rome): al browser serve l'istante assoluto,
+    /// in millisecondi Unix, così il conto è giusto qualunque sia il fuso del telefono.
+    /// </summary>
+    public static long UnixMs(DateTime local) =>
+        new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local)).ToUnixTimeMilliseconds();
 
     public static string Format(TimeSpan t)
     {
@@ -36,12 +19,5 @@
         return t.TotalHours >= 1
             ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}"
             : $"{t.Minutes}:{t.Seconds:00}";
-    }
-
-    public void Dispose()
-    {
-        cts.Cancel();
-        cts.Dispose();
-        timer?.Dispose();
     }
 }

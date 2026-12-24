@@ -43,6 +43,16 @@ public class ExerciseService(IDbContextFactory<GymTrackerDbContext> dbFactory)
         return null;
     }
 
+    /// <summary>Imposta il recupero dell'esercizio, riportato nei limiti consentiti. Ritorna il valore salvato.</summary>
+    public async Task<int> SetRestAsync(int id, int seconds)
+    {
+        seconds = Math.Clamp(seconds, Exercise.MinRestSeconds, Exercise.MaxRestSeconds);
+        await using var db = await dbFactory.CreateDbContextAsync();
+        await db.Exercises.Where(e => e.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.RestSeconds, seconds));
+        return seconds;
+    }
+
     public async Task SetArchivedAsync(int id, bool archived)
     {
         await using var db = await dbFactory.CreateDbContextAsync();

@@ -9,11 +9,15 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Gym Tracker" />
+    <meta name="color-scheme" content="dark" />
+    @* Sfondo scuro subito, prima che arrivino i CSS e i font: niente lampo bianco quando la pagina si ricarica. *@
+    <style>html, body { background: #0a0b0e; color: #f2f3f5; }</style>
     <base href="/" />
     <ResourcePreloader />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" />
+    @* Font senza bloccare il primo disegno: la pagina compare subito, i font arrivano un attimo dopo. *@
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
     <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["GymTracker.Web.styles.css"]" />
@@ -27,6 +31,7 @@
 <body>
     <Routes @rendermode="PageRenderMode" />
     <ReconnectModal />
+    <script src="@Assets["gym.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 

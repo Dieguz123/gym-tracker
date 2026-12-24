@@ -107,6 +107,49 @@ public class SessionServiceTests : IDisposable
         Assert.Null(session.EndedAt);
     }
 
+    [Fact]
+    public async Task Update_set_corrects_weight_and_reps_but_keeps_the_time()
+    {
+        var id = await _sessions.StartAsync(null);
+        var set = await _sessions.AddSetAsync(id, Bench, 80, 8);
+        _clock.Now = _clock.Now.AddMinutes(10);
+
+        Assert.True(await _sessions.UpdateSetAsync(set.Id, 82.5, 6));
+
+        var saved = Assert.Single((await _sessions.GetAsync(id))!.Sets);
+        Assert.Equal((82.5, 6, set.LoggedAt), (saved.WeightKg, saved.Reps, saved.LoggedAt));
+    }
+
+    [Theory]
+    [InlineData(-1, 8)]    // peso negativo
+    [InlineData(80, 0)]    // zero ripetizioni
+    [InlineData(1200, 8)]  // fuori scala
+    public async Task Update_set_rejects_invalid_values(double weight, int reps)
+    {
+        var id = await _sessions.StartAsync(null);
+        var set = await _sessions.AddSetAsync(id, Bench, 80, 8);
+
+        Assert.False(await _sessions.UpdateSetAsync(set.Id, weight, reps));
+        Assert.Equal(80, Assert.Single((await _sessions.GetAsync(id))!.Sets).WeightKg);
+    }
+
+    [Fact]
+    public async Task Update_set_of_a_missing_set_returns_false() =>
+        Assert.False(await _sessions.UpdateSetAsync(999, 80, 8));
+
+    [Theory]
+    [InlineData(120, 120)]
+    [InlineData(5, 15)]     // sotto il minimo
+    [InlineData(900, 600)]  // sopra il massimo
+    public async Task Rest_is_saved_on_the_exercise_within_limits(int requested, int expected)
+    {
+        var exercises = new ExerciseService(_db);
+        Assert.Equal(90, (await exercises.GetAsync(Bench))!.RestSeconds); // valore iniziale dalla migration
+
+        Assert.Equal(expected, await exercises.SetRestAsync(Bench, requested));
+        Assert.Equal(expected, (await exercises.GetAsync(Bench))!.RestSeconds);
+    }
+
     [Theory]
     [InlineData(10, 60)]   // inizio nel futuro
     [InlineData(-60, 0)]   // durata nulla

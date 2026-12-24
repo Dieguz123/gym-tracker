@@ -16,8 +16,12 @@ CultureInfo.DefaultThreadCurrentUICulture = italian;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// In palestra il telefono si blocca tra una serie e l'altra e il websocket cade. Il server tiene in vita
+// il circuito (lo stato della pagina) per 30 minuti invece dei 3 predefiniti: al rientro si riconnette
+// e si riparte da dove si era, invece di ricaricare tutta la pagina. Con un solo utente la memoria non è un problema.
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents(options =>
+        options.DisconnectedCircuitRetentionPeriod = TimeSpan.FromMinutes(30));
 
 // Database: in Blazor Server uno scope dura quanto il circuito, quindi usiamo una factory
 // e creiamo un DbContext di breve durata per ogni operazione (il DbContext non è thread-safe).

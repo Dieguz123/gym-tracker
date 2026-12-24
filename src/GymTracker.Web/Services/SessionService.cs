@@ -72,6 +72,21 @@ public class SessionService(IDbContextFactory<GymTrackerDbContext> dbFactory, Ti
         await db.SetEntries.Where(s => s.Id == setId).ExecuteDeleteAsync();
     }
 
+    /// <summary>Corregge peso e ripetizioni di una serie già registrata. L'orario resta quello originale.</summary>
+    public async Task<bool> UpdateSetAsync(int setId, double weightKg, int reps)
+    {
+        if (!IsValidSet(weightKg, reps)) return false;
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await db.SetEntries.Where(s => s.Id == setId)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(s => s.WeightKg, weightKg)
+                .SetProperty(s => s.Reps, reps)) == 1;
+    }
+
+    /// <summary>Gli stessi limiti della pagina: 0 kg è il corpo libero.</summary>
+    public static bool IsValidSet(double weightKg, int reps) =>
+        weightKg is >= 0 and <= 1000 && reps is >= 1 and <= 200;
+
     public async Task SaveNotesAsync(int sessionId, string? notes)
     {
         await using var db = await dbFactory.CreateDbContextAsync();

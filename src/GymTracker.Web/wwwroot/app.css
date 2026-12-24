@@ -617,9 +617,44 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .stepper .btns button { min-height: 44px; border: 0; border-radius: 12px; background: var(--surface-3); color: var(--text); display: grid; place-items: center; cursor: pointer; }
 .stepper .btns button:active { background: var(--border-strong); }
 
+/* Niente doppio tocco = zoom su iPhone: i tocchi rapidi sui +/- restano tocchi. */
+button { touch-action: manipulation; }
+
+/* Serie registrata: tutta la riga è un bottone che apre la modifica. */
+button.set-row { width: 100%; border: 0; text-align: left; color: var(--text); cursor: pointer; }
+button.set-row:active { background: var(--surface-3); }
+.set-row .edit-hint { display: grid; place-items: center; width: 36px; color: var(--faint); }
+.set-row.editing { gap: .5rem; padding-right: .25rem; outline: 1px solid var(--accent); }
+.set-row .unit { font-size: .85rem; color: var(--muted); }
+.set-edit {
+    width: 4.5rem; min-width: 0; height: 38px; padding: 0 .5rem; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--inset); color: var(--text); font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; text-align: center;
+}
+.set-edit.reps { width: 3.5rem; }
+.set-edit:focus { outline: 0; border-color: var(--accent); }
+.set-edit::-webkit-outer-spin-button, .set-edit::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.icon-btn.ok { color: var(--accent); }
+.set-edit-actions { display: flex; align-items: center; gap: .5rem; min-height: 40px; }
+.set-edit-actions .btn-x { min-height: 36px; }
+
+/* Recupero: conto alla rovescia (gt-rest, in gym.js). Finito diventa lime; dopo 5 minuti in più sparisce. */
 .rest-line { display: flex; justify-content: center; align-items: center; gap: .5rem; margin-top: .65rem; font-size: .82rem; color: var(--muted); }
 .rest-line .icon { color: var(--accent); }
-.rest-line b { font-family: var(--font-display); font-size: 1.1rem; color: var(--text); }
+.rest-line b { font-family: var(--font-display); font-size: 1.1rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.rest-line .r-idle b { font-size: 1rem; color: var(--muted); }
+.rest-line .r-of { color: var(--faint); margin-right: .25rem; }
+.rest-line .r-done { display: none; }
+/* Timer attivo: nasconde il recupero impostato. */
+.rest-line:has(gt-rest) .r-idle { display: none; }
+.rest-line:has(gt-rest[done]) { color: var(--accent); }
+.rest-line:has(gt-rest[done]) .r-timer { color: var(--accent); }
+.rest-line:has(gt-rest[done]) .r-run { display: none; }
+.rest-line:has(gt-rest[done]) .r-done { display: inline; }
+/* Ultima serie di molto tempo fa: si torna a mostrare solo il recupero impostato. */
+.rest-line:has(gt-rest[stale]) .r-idle { display: inline; }
+.rest-line:has(gt-rest[stale]) :is(.r-run, .r-done, .r-timer, .r-of) { display: none; }
+.rest-line .icon-btn { color: var(--faint); }
+.icon-btn.sm { width: 34px; height: 34px; border-radius: 10px; }
 
 .add-ex { display: flex; gap: .5rem; margin-top: .65rem; }
 .add-ex .input-x { flex: 1; min-width: 0; }

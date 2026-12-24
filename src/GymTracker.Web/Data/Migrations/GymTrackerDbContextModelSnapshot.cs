@@ -53,6 +53,9 @@ namespace GymTracker.Web.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("RestSeconds")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Name")
@@ -66,154 +69,176 @@ namespace GymTracker.Web.Data.Migrations
                             Id = 1,
                             IsArchived = false,
                             MuscleGroup = "Petto",
-                            Name = "Panca piana bilanciere"
+                            Name = "Panca piana bilanciere",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 2,
                             IsArchived = false,
                             MuscleGroup = "Petto",
-                            Name = "Panca inclinata manubri"
+                            Name = "Panca inclinata manubri",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 3,
                             IsArchived = false,
                             MuscleGroup = "Petto",
-                            Name = "Croci ai cavi"
+                            Name = "Croci ai cavi",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 4,
                             IsArchived = false,
                             MuscleGroup = "Schiena",
-                            Name = "Trazioni alla sbarra"
+                            Name = "Trazioni alla sbarra",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 5,
                             IsArchived = false,
                             MuscleGroup = "Schiena",
-                            Name = "Lat machine"
+                            Name = "Lat machine",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 6,
                             IsArchived = false,
                             MuscleGroup = "Schiena",
-                            Name = "Rematore bilanciere"
+                            Name = "Rematore bilanciere",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 7,
                             IsArchived = false,
                             MuscleGroup = "Schiena",
-                            Name = "Pulley basso"
+                            Name = "Pulley basso",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 8,
                             IsArchived = false,
                             MuscleGroup = "Spalle",
-                            Name = "Military press"
+                            Name = "Military press",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 9,
                             IsArchived = false,
                             MuscleGroup = "Spalle",
-                            Name = "Alzate laterali"
+                            Name = "Alzate laterali",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 10,
                             IsArchived = false,
                             MuscleGroup = "Bicipiti",
-                            Name = "Curl bilanciere"
+                            Name = "Curl bilanciere",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 11,
                             IsArchived = false,
                             MuscleGroup = "Bicipiti",
-                            Name = "Curl manubri"
+                            Name = "Curl manubri",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 12,
                             IsArchived = false,
                             MuscleGroup = "Tricipiti",
-                            Name = "Pushdown ai cavi"
+                            Name = "Pushdown ai cavi",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 13,
                             IsArchived = false,
                             MuscleGroup = "Tricipiti",
-                            Name = "French press"
+                            Name = "French press",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 14,
                             IsArchived = false,
                             MuscleGroup = "Gambe",
-                            Name = "Squat"
+                            Name = "Squat",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 15,
                             IsArchived = false,
                             MuscleGroup = "Gambe",
-                            Name = "Leg press"
+                            Name = "Leg press",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 16,
                             IsArchived = false,
                             MuscleGroup = "Gambe",
-                            Name = "Leg extension"
+                            Name = "Leg extension",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 17,
                             IsArchived = false,
                             MuscleGroup = "Gambe",
-                            Name = "Stacco rumeno"
+                            Name = "Stacco rumeno",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 18,
                             IsArchived = false,
                             MuscleGroup = "Gambe",
-                            Name = "Leg curl"
+                            Name = "Leg curl",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 19,
                             IsArchived = false,
                             MuscleGroup = "Gambe",
-                            Name = "Hip thrust"
+                            Name = "Hip thrust",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 20,
                             IsArchived = false,
                             MuscleGroup = "Gambe",
-                            Name = "Calf raise in piedi"
+                            Name = "Calf raise in piedi",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 21,
                             IsArchived = false,
                             MuscleGroup = "Addome",
-                            Name = "Plank"
+                            Name = "Plank",
+                            RestSeconds = 90
                         },
                         new
                         {
                             Id = 22,
                             IsArchived = false,
                             MuscleGroup = "Addome",
-                            Name = "Crunch ai cavi"
+                            Name = "Crunch ai cavi",
+                            RestSeconds = 90
                         });
                 });
 

@@ -31,6 +31,9 @@
                     <option value="@g">@g</option>
                 }
             </InputSelect>
+            <label class="field-label mt-2" for="ex-rest">Recupero tra le serie (secondi)</label>
+            <InputNumber id="ex-rest" class="input-x inset" inputmode="numeric" min="15" max="600" step="15" @bind-Value="form.RestSeconds" />
+            <ValidationMessage For="() => form.RestSeconds" />
             <InputTextArea class="input-x inset mt-2" rows="2" placeholder="Note (facoltative)" aria-label="Note" @bind-Value="form.Notes" />
             <ValidationMessage For="() => form.Notes" />
             @if (error is not null)
@@ -163,7 +166,7 @@
     private void Edit(Exercise e)
     {
         // Copia: il form non deve modificare la riga in lista finché non si salva.
-        form = new Exercise { Id = e.Id, Name = e.Name, MuscleGroup = e.MuscleGroup, Notes = e.Notes, IsArchived = e.IsArchived };
+        form = new Exercise { Id = e.Id, Name = e.Name, MuscleGroup = e.MuscleGroup, Notes = e.Notes, IsArchived = e.IsArchived, RestSeconds = e.RestSeconds };
         error = null;
         message = null;
         formOpen = true;
